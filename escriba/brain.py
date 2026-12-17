@@ -17,6 +17,7 @@ Ningún error de la API tumba un hilo: se publica eventos.aviso(..., "error") y 
 from __future__ import annotations
 
 import json
+import os
 import logging
 import re
 import threading
@@ -175,9 +176,105 @@ def _texto_de(resp: Any) -> str:
     return "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", None) == "text").strip()
 
 
+# --------------------------------------------------------------------------- backend Claude Code (plan)
+# Permite usar tu plan de Claude (Pro/Max) en vez de la API: llama a `claude -p` (Claude Code en modo
+# headless) con tu sesión iniciada. Más lento (arranque de proceso) y cuenta contra los límites del plan.
+_ALIAS_CC = {"claude-opus-5-5": "opus", "claude-sonnet-5-5": "sonnet", "claude-haiku-5-5": "haiku"}
+
+
+def _claude_cli() -> str | None:
+    import shutil
+    return shutil.which("claude")
+
+
+def usa_claude_code() -> bool:
+    modo = str(getattr(settings, "backend_claude", "auto") or "auto").lower()
+    if modo == "claude_code":
+        return True
+    if modo == "api":
+        return False
+    # auto: si hay API key se usa la API; si no, Claude Code si está instalado
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return False
+    return _claude_cli() is not None
+
+
+def _texto_sistema(system: list[dict]) -> str:
+    return "\n\n".join(b.get("text", "") for b in system)
+
+
+def _claude_code(modelo: str, system: list[dict], usuario: str, *, effort: str, que: str,
+                 timeout: float = 240) -> str:
+    import subprocess
+    import tempfile
+    exe = _claude_cli()
+    if not exe:
+        raise ErrorClaude("No encontré el comando `claude` (Claude Code). Instálalo e inicia sesión con tu plan, "
+                          "o configura ANTHROPIC_API_KEY.")
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+        f.write(_texto_sistema(system))
+        ruta_sys = f.name
+    try:
+        cmd = [exe, "-p", "--model", _ALIAS_CC.get(modelo, modelo), "--output-format", "json",
+               "--tools", "", "--no-session-persistence", "--setting-sources", "",
+               "--system-prompt-file", ruta_sys, "--effort", effort]
+        r = subprocess.run(cmd, input=usuario, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout, cwd=tempfile.gettempdir(),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        raise ErrorClaude(f"Claude Code tardó demasiado ({que}).")
+    finally:
+        try:
+            os.unlink(ruta_sys)
+        except OSError:
+            pass
+    try:
+        datos = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        raise ErrorClaude(f"Claude Code falló ({que}): {(r.stderr or r.stdout)[:300]}")
+    texto = str(datos.get("result") or "").strip()
+    if datos.get("is_error"):
+        bajo = texto.lower()
+        if "limit" in bajo or "límite" in bajo:
+            raise ErrorClaude(f"Llegaste al límite de uso de tu plan de Claude ({que}). {texto[:200]}")
+        if "auth" in bajo or "login" in bajo or "sign" in bajo:
+            raise ErrorClaude("Claude Code no tiene sesión iniciada: abre una terminal, ejecuta `claude` y usa /login.")
+        raise ErrorClaude(f"Claude Code devolvió un error ({que}): {texto[:300]}")
+    if not texto:
+        raise ErrorClaude(f"Claude Code devolvió una respuesta vacía ({que}).")
+    return texto
+
+
+def _extraer_json(texto: str) -> str:
+    t = texto.strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```[a-zA-Z]*\s*", "", t)
+        t = re.sub(r"\s*```$", "", t)
+    i, j = t.find("{"), t.rfind("}")
+    return t[i:j + 1] if i != -1 and j > i else t
+
+
+def _json_por_claude_code(modelo: str, system: list[dict], usuario: str, formato: Type[M], *,
+                          effort: str, que: str) -> M:
+    esquema = json.dumps(formato.model_json_schema(), ensure_ascii=False)
+    instr = ("\n\nFORMATO DE SALIDA OBLIGATORIO: responde ÚNICAMENTE con un objeto JSON válido (sin texto "
+             "antes ni después, sin bloques de código) que cumpla este JSON Schema:\n" + esquema)
+    sistema = system + [{"type": "text", "text": instr}]
+    ultimo: Exception | None = None
+    for _ in range(2):
+        texto = _claude_code(modelo, sistema, usuario, effort=effort, que=que)
+        try:
+            return formato.model_validate_json(_extraer_json(texto))
+        except pydantic.ValidationError as e:
+            ultimo = e
+    raise ErrorClaude(f"Claude Code no devolvió JSON válido ({que}): {str(ultimo)[:200]}")
+
+
 def _llamar_json(modelo: str, system: list[dict], usuario: str, formato: Type[M], *,
                  max_tokens: int, effort: str, que: str, stream: bool = False) -> M:
     """Salida estructurada validada con Pydantic (`messages.parse` / `messages.stream` + output_format)."""
+    if usa_claude_code():
+        return _json_por_claude_code(modelo, system, usuario, formato, effort=effort, que=que)
     try:
         kwargs: dict[str, Any] = dict(
             model=modelo,
@@ -206,6 +303,8 @@ def _llamar_json(modelo: str, system: list[dict], usuario: str, formato: Type[M]
 def _llamar_texto(modelo: str, system: list[dict], usuario: str, *, max_tokens: int, effort: str,
                   que: str, stream: bool = True) -> str:
     """Texto libre (Markdown). Streaming + get_final_message para salidas largas."""
+    if usa_claude_code():
+        return _claude_code(modelo, system, usuario, effort=effort, que=que)
     try:
         kwargs: dict[str, Any] = dict(
             model=modelo,

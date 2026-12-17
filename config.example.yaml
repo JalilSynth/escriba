@@ -25,6 +25,9 @@ whisper_dispositivo: auto     # auto / cuda / cpu
 idioma: es                    # null = detectar automáticamente (útil si tienes entrevistas en inglés)
 
 # ------------------------------------------------------------ Claude
+# auto: usa la API si hay ANTHROPIC_API_KEY; si no, tu plan de Claude (Pro/Max) vía Claude Code (`claude -p`)
+# api: siempre API (pago por uso) · claude_code: siempre tu plan (más lento, cuenta contra tus límites)
+backend_claude: auto
 modelo_claude: claude-opus-5-5     # minutas, preparación, plan de estudio, preguntas
 modelo_rapido: claude-haiku-5-5    # copiloto en vivo (barato y rápido)
 copiloto_cada_segundos: 45         # en modo Dinámica se usa ~25 s

@@ -48,6 +48,9 @@ class Settings:
     idioma: str | None = "es"          # None = autodetectar
 
     # Claude
+    # backend_claude: "auto" (API si hay ANTHROPIC_API_KEY; si no, tu plan vía Claude Code),
+    # "api" (siempre API, se paga por uso) o "claude_code" (siempre tu plan Pro/Max con `claude -p`)
+    backend_claude: str = "auto"
     modelo_claude: str = "claude-opus-5-5"
     modelo_rapido: str = "claude-haiku-5-5"   # copiloto en vivo (barato y rápido)
     copiloto_cada_segundos: int = 45

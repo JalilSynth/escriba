@@ -536,6 +536,15 @@ def cmd_diagnostico(args: argparse.Namespace) -> int:
               ayuda="Ejecuta `ant auth login` (cuenta de Claude Console) o pon ANTHROPIC_API_KEY en .env")
     if shutil.which("ant"):
         print(f"     {OPC} CLI `ant` encontrado (puedes revisar con `ant auth status`)")
+    try:
+        from . import brain as _brain
+        if _brain.usa_claude_code():
+            linea(True, f"Backend de Claude: tu plan vía Claude Code ({shutil.which('claude')}). "
+                        "Si falla, abre `claude` en una terminal y usa /login")
+        else:
+            linea(True, "Backend de Claude: API (pago por uso)")
+    except Exception as e:  # noqa: BLE001
+        linea(False, f"No se pudo determinar el backend de Claude: {e}")
 
     # Configuración
     from .config import settings

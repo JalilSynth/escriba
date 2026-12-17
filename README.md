@@ -66,6 +66,17 @@ dispositivos de audio (loopback y micrófono), calendarios y si existe tu `perfi
 
 ## Credenciales de Claude
 
+**Opción 0: usar tu plan de Claude (Pro/Max), sin pagar API**
+
+Si tienes [Claude Code](https://claude.com/claude-code) instalado y con sesión iniciada (`claude` y luego
+`/login` con tu cuenta de claude.ai), Escriba lo usa en modo headless (`claude -p`) cuando no hay
+`ANTHROPIC_API_KEY`. Se controla con `backend_claude` en `config.yaml` (`auto`, `api` o `claude_code`).
+
+- Sin costo extra, pero **cuenta contra los límites de uso de tu plan** (ventanas de 5 horas). El modo
+  Dinámica hace ~70 llamadas en 30 min: con Opus puede gastar buena parte del límite de Pro; con Max sobra.
+- Cada llamada arranca un proceso: suma ~3-8 s de latencia frente a la API.
+- No hay caché de prompts ni control fino de tokens; si llegas al límite verás un aviso en el panel.
+
 **Opción 1 (recomendada): iniciar sesión con `ant`**
 
 1. Crea una cuenta en [Claude Console](https://console.anthropic.com) (es distinta de claude.ai) y

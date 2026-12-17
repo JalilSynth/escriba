@@ -26,6 +26,10 @@ Copiloto local para reuniones de Teams y Google Meet (Windows):
 - Copiloto en vivo: `claude-haiku-5-5` en modo Normal/Clase; `claude-opus-5-5` (effort low) en Dinámica y Entrevista.
 - Minutas, preparación, resolver problema, preguntas: `claude-opus-5-5`.
 
+## Backend de Claude
+`backend_claude` en config.yaml: `auto` (API si hay ANTHROPIC_API_KEY; si no, plan Pro/Max vía `claude -p`),
+`api` o `claude_code`. El backend de Claude Code (brain._claude_code) pide JSON por prompt y lo valida con Pydantic.
+
 ## Datos privados (no van al repo)
 `perfil/perfil.md`, `perfil/cursos.yaml`, `config.yaml`, `.env`, `datos/`.
 
