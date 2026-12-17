@@ -531,6 +531,8 @@ def cmd_diagnostico(args: argparse.Namespace) -> int:
         linea(True, "Credenciales de Claude: ANTHROPIC_AUTH_TOKEN")
     elif perfiles:
         linea(True, f"Credenciales de Claude: perfil de `ant auth login` en {dir_ant}")
+    elif shutil.which("claude") and str(getattr(__import__("escriba.config", fromlist=["settings"]).settings, "backend_claude", "auto")).lower() != "api":
+        print(f"     {OPC} Sin API key: se usará tu plan de Claude vía Claude Code (ver abajo)")
     else:
         linea(False, "Sin credenciales de Claude",
               ayuda="Ejecuta `ant auth login` (cuenta de Claude Console) o pon ANTHROPIC_API_KEY en .env")
