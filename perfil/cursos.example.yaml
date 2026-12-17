@@ -1,0 +1,21 @@
+# Tus cursos/clases. Copia este archivo como cursos.yaml.
+# Escriba reconoce que una reunión es una clase si:
+#   - el título contiene el nombre del curso o alguna palabra clave, o
+#   - empieza dentro del horario (±15 minutos).
+# Días válidos: lunes, martes, miércoles, jueves, viernes, sábado, domingo. Horas en formato 24 h.
+
+cursos:
+  - nombre: Análisis de Datos con Python
+    profesor: Mtra. Laura Gómez
+    palabras_clave: [python, pandas, analisis de datos]
+    horario:
+      - {dia: martes, inicio: "19:00", fin: "21:00"}
+      - {dia: jueves, inicio: "19:00", fin: "21:00"}
+    objetivo: Terminar el proyecto final y poder usarlo en entrevistas como portafolio
+
+  - nombre: Inglés de negocios
+    profesor: John Smith
+    palabras_clave: [english, ingles, business english]
+    horario:
+      - {dia: sábado, inicio: "10:00", fin: "12:00"}
+    objetivo: Llegar a B2 para entrevistas en inglés

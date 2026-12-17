@@ -1,0 +1,39 @@
+# contexto.md · Escriba
+
+Archivo de contexto vivo del proyecto (léelo al retomar el trabajo en un chat nuevo).
+
+## Qué es
+Copiloto local para reuniones de Teams y Google Meet (Windows):
+- Captura el audio del sistema (lo que dicen "ellos", WASAPI loopback) y el micrófono ("yo").
+- Transcribe en local con faster-whisper (GPU NVIDIA si hay, si no CPU).
+- Claude analiza el texto en vivo: tema, preguntas que te hacen con respuesta sugerida, sugerencias de
+  participación listas para decir, términos, pendientes y alertas.
+- Botones: resumir últimos 2/5/10 min, "Sugerir ya", "Resolver problema" (acertijos de lógica y decisiones en grupo).
+- Modos: Normal, **Dinámica** (sugerencias cada ~25 s, coordinación de equipo), Entrevista (STAR con tu perfil), Clase.
+- Al terminar: minuta, tareas, tarjetas de repaso y nota en `datos/notas/`.
+- Preparación automática antes de eventos del calendario (URLs iCal secretas).
+- Seguimiento de clases: plan de estudio, tareas, repaso espaciado.
+
+## Estructura
+- `escriba/config.py`, `storage.py` (SQLite + FTS5), `eventos.py` (bus pub/sub)
+- `escriba/audio/capture.py`, `transcribe.py`, `detect.py`, `sesion.py` (orquestador)
+- `escriba/brain.py` (todas las llamadas a Claude y los prompts)
+- `escriba/server.py` + `escriba/web/` (panel en http://127.0.0.1:8765), `overlay.py` (ventana siempre encima)
+- `escriba/cli.py`, `calendario.py`, `cursos.py`
+- `ARQUITECTURA.md`: contrato entre módulos. `README.md`: instalación y uso.
+
+## Modelos
+- Copiloto en vivo: `claude-haiku-5-5` en modo Normal/Clase; `claude-opus-5-5` (effort low) en Dinámica y Entrevista.
+- Minutas, preparación, resolver problema, preguntas: `claude-opus-5-5`.
+
+## Datos privados (no van al repo)
+`perfil/perfil.md`, `perfil/cursos.yaml`, `config.yaml`, `.env`, `datos/`.
+
+## Reglas del dueño
+- Mantener este contexto.md al día.
+- Commits a nombre de JalilSynth; no agregar a Claude como contributor ni coautor.
+- No inventar logros ni métricas en respuestas sugeridas.
+
+## Estado (17 dic 2026)
+- v0.1.0 construida y probada en Linux con Claude simulado (servidor, sesión, copiloto, resolver, minuta).
+- Pendiente: primera prueba real en Windows (audio y Whisper) antes de la dinámica de Qaracter (17 dic, 10:00, Teams).

@@ -1,0 +1,22 @@
+# Entorno
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Datos personales y secretos
+datos/
+.env
+config.yaml
+perfil/perfil.md
+perfil/cursos.yaml
+
+# Grabaciones
+*.wav
+*.mp3
+*.m4a
+
+# Sistema
+.DS_Store
+Thumbs.db

@@ -1,0 +1,43 @@
+# Configuración de Escriba. Copia este archivo como config.yaml y ajústalo.
+# Todo es opcional: lo que no pongas usa el valor por defecto que se muestra aquí.
+
+# ------------------------------------------------------------ Calendarios
+# URLs SECRETAS iCal (.ics). Ver README: "Conectar tus calendarios".
+# Google Calendar: Configuración > (tu calendario) > Integrar el calendario > "Dirección secreta en formato iCal"
+# Outlook / Teams: Configuración > Calendario > Calendarios compartidos > Publicar un calendario > enlace ICS
+calendarios_ics: []
+#  - "https://calendar.google.com/calendar/ical/tu_correo%40gmail.com/private-xxxxxxxx/basic.ics"
+#  - "https://outlook.office365.com/owa/calendar/xxxxxxxx/yyyyyyyy/reachcalendar.ics"
+
+# Minutos antes de cada evento en que Escriba prepara la reunión con Claude
+preparar_minutos_antes: 60
+
+# ------------------------------------------------------------ Audio
+capturar_sistema: true        # lo que tú oyes (Teams / Meet) = "Ellos"
+capturar_microfono: true      # tu voz = "Yo"
+microfono_nombre: null        # null = micrófono predeterminado de Windows; o parte del nombre, p. ej. "Headset"
+chunk_segundos: 8.0           # tamaño de los bloques que se transcriben (menos = más rápido, menos preciso)
+
+# ------------------------------------------------------------ Transcripción local (faster-whisper)
+# tiny / base / small / medium / large-v3   (con GPU NVIDIA: large-v3 o medium; solo CPU: small o base)
+whisper_modelo: small
+whisper_dispositivo: auto     # auto / cuda / cpu
+idioma: es                    # null = detectar automáticamente (útil si tienes entrevistas en inglés)
+
+# ------------------------------------------------------------ Claude
+modelo_claude: claude-opus-5-5     # minutas, preparación, plan de estudio, preguntas
+modelo_rapido: claude-haiku-5-5    # copiloto en vivo (barato y rápido)
+copiloto_cada_segundos: 45         # en modo Dinámica se usa ~25 s
+
+# ------------------------------------------------------------ Detección automática de reuniones
+auto_detectar: true
+detectar_cada_segundos: 5
+
+# ------------------------------------------------------------ Panel web
+host: 127.0.0.1               # no cambies a 0.0.0.0 salvo que sepas lo que haces (expondría tus reuniones en la red)
+puerto: 8765
+
+# ------------------------------------------------------------ Rutas (relativas a la carpeta del proyecto)
+data_dir: datos
+perfil_path: perfil/perfil.md
+cursos_path: perfil/cursos.yaml

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Escriba</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script>
+    // Aplica el modo compacto antes de pintar para evitar parpadeos.
+    if (new URLSearchParams(location.search).get("compacto") === "1") {
+      document.documentElement.classList.add("compacto");
+    }
+  </script>
+</head>
+<body>
+  <!-- ================= Barra superior ================= -->
+  <header class="topbar">
+    <div class="marca">Escriba</div>
+
+    <nav class="pestanas" role="tablist" aria-label="Secciones">
+      <button class="pestana activa" role="tab" data-tab="vivo" aria-selected="true">En vivo</button>
+      <button class="pestana" role="tab" data-tab="preparar" aria-selected="false">Prepararme</button>
+      <button class="pestana" role="tab" data-tab="clases" aria-selected="false">Clases</button>
+      <button class="pestana" role="tab" data-tab="historial" aria-selected="false">Historial</button>
+    </nav>
+
+    <div class="sesion-info" id="sesionInfo">
+      <span class="rec" id="recDot" aria-hidden="true"></span>
+      <span class="rec-tiempo" id="recTiempo">--:--</span>
+      <span class="sesion-titulo" id="sesionTitulo" title="">Sin sesión</span>
+    </div>
+
+    <div class="topbar-der">
+      <label class="interruptor" title="Detectar Teams/Meet y grabar solo">
+        <input type="checkbox" id="autoToggle">
+        <span class="pista"></span>
+        <span class="interruptor-txt">Auto</span>
+      </label>
+      <button class="btn btn-iniciar" id="btnSesion">Iniciar</button>
+    </div>
+  </header>
+
+  <div class="conexion oculto" id="conexion" role="status">Sin conexión con Escriba · reintentando…</div>
+
+  <!-- ================= EN VIVO ================= -->
+  <main>
+  <section class="vista activa" id="vista-vivo" role="tabpanel">
+    <div class="controles">
+      <div class="modos" role="radiogroup" aria-label="Modo del copiloto">
+        <button class="modo" data-modo="normal" role="radio">Normal</button>
+        <button class="modo modo-dinamica" data-modo="dinamica" role="radio" title="Sugerencias cada ~25 s (D)">Dinámica</button>
+        <button class="modo" data-modo="entrevista" role="radio">Entrevista</button>
+        <button class="modo" data-modo="clase" role="radio">Clase</button>
+      </div>
+
+      <div class="grupo-botones">
+        <span class="etiqueta-grupo">Resumir</span>
+        <button class="btn btn-sec" data-resumir="2">2 min</button>
+        <button class="btn btn-sec" data-resumir="5" title="R">5 min</button>
+        <button class="btn btn-sec" data-resumir="10">10 min</button>
+      </div>
+
+      <button class="btn btn-primario" id="btnSugerir" title="S">Sugerir ya</button>
+      <button class="btn btn-sec" id="btnResolver" title="L: resuelve el acertijo o decisión más reciente">Resolver problema</button>
+
+      <form class="pregunta-form" id="preguntaForm" autocomplete="off">
+        <input type="text" id="preguntaInput" placeholder="Pregúntale a Escriba…  ( / )" aria-label="Pregúntale a Escriba">
+      </form>
+    </div>
+
+    <div class="vivo-grid">
+      <!-- Transcripción -->
+      <section class="panel panel-transcripcion" aria-label="Transcripción">
+        <div class="panel-cab">
+          <h2>Transcripción</h2>
+          <span class="leyenda"><i class="chip-ellos"></i>Ellos <i class="chip-yo"></i>Yo</span>
+        </div>
+        <div class="transcripcion" id="transcripcion">
+          <p class="vacio" id="transcripcionVacia">La transcripción aparecerá aquí cuando empiece la reunión.</p>
+        </div>
+        <button class="nuevos oculto" id="btnNuevos">Nuevos mensajes ↓</button>
+      </section>
+
+      <!-- Copiloto -->
+      <section class="panel panel-copiloto" id="copiloto" aria-label="Copiloto" aria-live="polite">
+        <div class="alerta oculto" id="alerta" role="alert"></div>
+
+        <div class="inicio-sesion" id="inicioSesion">
+          <h2>Listo cuando tú lo estés</h2>
+          <p class="muted">Abre Teams o Meet y Escriba empezará solo (con <b>Auto</b> activado), o inicia una sesión manual:</p>
+          <form id="iniciarForm" class="form-linea" autocomplete="off">
+            <input type="text" id="iniciarTitulo" placeholder="Título (p. ej. Dinámica grupal ACME)">
+            <select id="iniciarTipo" aria-label="Tipo">
+              <option value="reunion">Reunión</option>
+              <option value="entrevista">Entrevista</option>
+              <option value="clase">Clase</option>
+            </select>
+            <button class="btn btn-iniciar" type="submit">Iniciar</button>
+          </form>
+        </div>
+
+        <div class="bloque bloque-preguntas oculto" id="bloquePreguntas">
+          <h3>Te preguntaron</h3>
+          <div id="preguntas"></div>
+        </div>
+
+        <div class="bloque bloque-sugerencias" id="bloqueSugerencias">
+          <div class="bloque-cab">
+            <h3>Qué decir ahora</h3>
+            <span class="frescura" id="frescura"></span>
+          </div>
+          <div id="sugerencias" class="sugerencias">
+            <p class="vacio">Las sugerencias de participación aparecerán aquí.</p>
+          </div>
+          <details class="anteriores oculto" id="anteriores">
+            <summary>Sugerencias anteriores</summary>
+            <div id="anterioresLista"></div>
+          </details>
+        </div>
+
+        <div class="bloque bloque-contexto oculto" id="bloqueContexto">
+          <h3>De qué se habla</h3>
+          <p class="tema" id="tema"></p>
+          <p class="resumen" id="resumen"></p>
+        </div>
+
+        <div class="bloque-doble">
+          <div class="bloque oculto" id="bloqueIdeas">
+            <h3>Ideas clave</h3>
+            <ul class="lista" id="ideas"></ul>
+          </div>
+          <div class="bloque oculto" id="bloqueTerminos">
+            <h3>Términos</h3>
+            <dl class="terminos" id="terminos"></dl>
+          </div>
+        </div>
+
+        <div class="bloque oculto" id="bloquePendientes">
+          <h3>Pendientes</h3>
+          <ul class="lista" id="pendientes"></ul>
+        </div>
+      </section>
+    </div>
+
+    <footer class="pie">
+      <span class="consentimiento" id="consentimiento">Avisa a los participantes que tomas notas.</span>
+      <span class="atajos"><kbd>S</kbd> sugerir · <kbd>R</kbd> resumir 5 min · <kbd>D</kbd> dinámica · <kbd>L</kbd> resolver problema · <kbd>/</kbd> preguntar</span>
+    </footer>
+  </section>
+
+  <!-- ================= PREPARARME ================= -->
+  <section class="vista" id="vista-preparar" role="tabpanel">
+    <div class="dos-col">
+      <div class="col">
+        <section class="panel">
+          <div class="panel-cab">
+            <h2>Próximos eventos</h2>
+            <button class="btn btn-sec btn-chico" id="btnRecargarCal">Actualizar</button>
+          </div>
+          <div id="proximos" class="lista-tarjetas"><p class="vacio">Cargando calendario…</p></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-cab"><h2>Preparación manual</h2></div>
+          <form id="prepForm" class="form-col" autocomplete="off">
+            <label>Título<input type="text" id="prepTitulo" required placeholder="Entrevista con ACME — Analista de datos"></label>
+            <label>Descripción / vacante<textarea id="prepDesc" rows="6" placeholder="Pega aquí la descripción del puesto, la invitación o el temario"></textarea></label>
+            <label>Notas<textarea id="prepExtra" rows="3" placeholder="Lo que sepas: entrevistadores, etapa del proceso, dudas…"></textarea></label>
+            <button class="btn btn-primario" type="submit">Preparar</button>
+          </form>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel">
+          <div class="panel-cab">
+            <h2>Preparaciones guardadas</h2>
+            <button class="btn btn-sec btn-chico" id="btnRecargarPreps">Actualizar</button>
+          </div>
+          <div id="preparaciones" class="lista-filas"><p class="vacio">Aún no hay preparaciones.</p></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CLASES ================= -->
+  <section class="vista" id="vista-clases" role="tabpanel">
+    <div class="dos-col">
+      <div class="col">
+        <section class="panel">
+          <div class="panel-cab">
+            <h2>Tareas pendientes</h2>
+            <label class="check-chico"><input type="checkbox" id="verHechas"> ver hechas</label>
+          </div>
+          <form id="tareaForm" class="form-linea" autocomplete="off">
+            <input type="text" id="tareaDesc" placeholder="Nueva tarea…" required>
+            <select id="tareaCurso" aria-label="Curso"><option value="">Sin curso</option></select>
+            <input type="date" id="tareaFecha" aria-label="Fecha límite">
+            <button class="btn btn-sec" type="submit">Agregar</button>
+          </form>
+          <ul id="tareas" class="tareas"><li class="vacio">Cargando…</li></ul>
+        </section>
+
+        <section class="panel">
+          <div class="panel-cab">
+            <h2>Plan de estudio</h2>
+            <button class="btn btn-primario btn-chico" id="btnPlan">Generar plan</button>
+          </div>
+          <div id="plan" class="md"><p class="vacio">Genera un plan con tus cursos, tareas y tarjetas pendientes.</p></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="panel">
+          <div class="panel-cab">
+            <h2>Repaso de hoy</h2>
+            <span class="muted" id="repasoContador"></span>
+          </div>
+          <div id="repaso" class="repaso"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= HISTORIAL ================= -->
+  <section class="vista" id="vista-historial" role="tabpanel">
+    <div class="historial-grid">
+      <section class="panel panel-lista">
+        <form id="buscarForm" class="buscar" autocomplete="off">
+          <input type="search" id="buscarInput" placeholder="Buscar en todas las transcripciones…">
+        </form>
+        <div id="resultadosBusqueda" class="lista-filas oculto"></div>
+        <div id="reuniones" class="lista-filas"><p class="vacio">Cargando…</p></div>
+      </section>
+
+      <section class="panel panel-detalle" id="detalle">
+        <p class="vacio">Elige una reunión para ver su minuta y transcripción.</p>
+      </section>
+    </div>
+  </section>
+  </main>
+
+  <!-- ================= Modal ================= -->
+  <div class="modal-fondo oculto" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+    <div class="modal">
+      <div class="modal-cab">
+        <h2 id="modalTitulo">Resultado</h2>
+        <div class="modal-acciones">
+          <button class="btn btn-sec btn-chico" id="modalCopiar">Copiar</button>
+          <button class="btn btn-sec btn-chico" id="modalCerrar" aria-label="Cerrar">Cerrar</button>
+        </div>
+      </div>
+      <div class="modal-cuerpo md" id="modalCuerpo"></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

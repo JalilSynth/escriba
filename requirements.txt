@@ -1,0 +1,38 @@
+# Escriba — dependencias (Windows 10/11, Python 3.11 o 3.12 recomendado)
+# Instalar con:  pip install -r requirements.txt   (instalar.bat lo hace por ti)
+
+# Transcripción local
+faster-whisper>=1.1.0
+numpy>=1.26
+scipy>=1.11
+
+# Captura de audio
+sounddevice>=0.5.0                                   # micrófono
+PyAudioWPatch>=0.2.12.6 ; sys_platform == "win32"    # audio del sistema (WASAPI loopback)
+
+# Claude
+anthropic>=2.0
+pydantic>=2.7
+
+# Panel web
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# Configuración y calendarios
+pyyaml>=6.0.1
+requests>=2.31
+icalendar>=6.0
+recurring-ical-events>=3.3
+tzlocal>=5.2
+tzdata>=2024.1 ; sys_platform == "win32"            # zonas horarias en Windows (zoneinfo)
+
+# Detección de reuniones en Windows
+pywin32>=306 ; sys_platform == "win32"
+pycaw>=20240210 ; sys_platform == "win32"
+
+# Opcional: ventana compacta siempre encima (overlay.bat)
+# pywebview>=5.0
+
+# Opcional: GPU NVIDIA para faster-whisper (ver README, sección GPU)
+# nvidia-cublas-cu12
+# nvidia-cudnn-cu12>=9,<10
