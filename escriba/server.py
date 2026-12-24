@@ -27,7 +27,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import eventos, storage
+from . import eventos, idiomas, storage
 from .config import settings
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -120,6 +120,10 @@ class ModoIn(BaseModel):
     modo: str
 
 
+class IdiomaIn(BaseModel):
+    idioma: str = Field(..., max_length=20)
+
+
 class AutoIn(BaseModel):
     activo: bool
 
@@ -209,6 +213,24 @@ def crear_app() -> FastAPI:
 
         await _en_hilo(_cambiar, contexto="el cambio de modo")
         return {"modo": datos.modo}
+
+    @app.get("/api/idiomas")
+    async def api_idiomas() -> Any:
+        return idiomas.opciones()
+
+    @app.post("/api/idioma")
+    async def api_idioma(datos: IdiomaIn) -> Any:
+        try:
+            codigo = idiomas.normalizar(datos.idioma)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        s = _sesion()
+
+        def _cambiar() -> None:
+            s.idioma = codigo
+
+        await _en_hilo(_cambiar, contexto="el cambio de idioma")
+        return {"idioma": codigo}
 
     @app.post("/api/auto")
     async def api_auto(datos: AutoIn) -> Any:

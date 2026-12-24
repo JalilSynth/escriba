@@ -152,6 +152,18 @@ Antes de una entrevista también puedes pedir la preparación a mano, en la pest
 .venv\Scripts\python.exe -m escriba prep "Entrevista Acme - Analista de datos" --descripcion "Pegar aquí la vacante"
 ```
 
+### Idioma de la reunión
+
+El selector **Idioma** del panel fija el idioma de la transcripción y de todo lo que escribe Claude sobre la
+reunión (sugerencias, respuestas, resúmenes y minuta). Hay 99 idiomas; los más usados aparecen primero.
+
+- **Automático**: Escriba detecta el idioma y lo sigue si la reunión cambia. Muestra el que va detectando.
+- **Un idioma fijo**: más fiable si ya sabes en qué idioma será, sobre todo con frases cortas o mal audio.
+
+Puedes cambiarlo a media reunión: aplica a lo que se transcriba desde ese momento. Escriba recuerda tu última
+elección en `datos/preferencias.json`; mientras no elijas nada, usa `idioma` de `config.yaml`. En consola:
+`grabar --idioma en` e `importar --idioma de`. En «Pregúntale a Escriba» te responde en el idioma en que preguntes.
+
 ### Modo Dinámica (dinámicas grupales)
 
 En una dinámica grupal (assessment, caso en equipo, Teams con varios candidatos) cambia el selector de
@@ -277,6 +289,7 @@ pon un límite de gasto en *Billing* si quieres. Para gastar menos: sube `copilo
 | Error 429 / "rate limit" o saldo | Revisa tu saldo y límites en Claude Console. El copiloto se recupera solo. |
 | No detecta la reunión | Inicia la sesión manualmente desde el panel. En Meet, la pestaña debe tener el título "Meet - ...". |
 | El calendario no carga | Copia de nuevo la URL secreta completa; en Outlook publica con "todos los detalles". Corre `diagnostico`. |
+| "Ya hay un Escriba abierto" o no ves los cambios | Responde `s` para cerrar el anterior; cerrar la pestaña del navegador no lo cierra. |
 | "El puerto 8765 está en uso" | Cambia `puerto` en `config.yaml` o cierra la otra ventana de Escriba. |
 | Falla la instalación de PyAudioWPatch / faster-whisper | Usa Python 3.11 o 3.12 de python.org y vuelve a correr `instalar.bat`. |
 | Ver el error completo | `set ESCRIBA_DEBUG=1` antes del comando (o ponlo en `.env`). |

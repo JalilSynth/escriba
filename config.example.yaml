@@ -22,7 +22,7 @@ chunk_segundos: 8.0           # tamaño de los bloques que se transcriben (menos
 # tiny / base / small / medium / large-v3   (con GPU NVIDIA: large-v3 o medium; solo CPU: small o base)
 whisper_modelo: small
 whisper_dispositivo: auto     # auto / cuda / cpu
-idioma: es                    # null = detectar automáticamente (útil si tienes entrevistas en inglés)
+idioma: auto                  # auto = detectarlo; o un código fijo: es, en, de, pt… Lo que elijas en el panel manda
 
 # ------------------------------------------------------------ Claude
 # auto: usa la API si hay ANTHROPIC_API_KEY; si no, tu plan de Claude (Pro/Max) vía Claude Code (`claude -p`)

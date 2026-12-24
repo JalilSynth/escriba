@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any
 
-from . import eventos, storage
+from . import eventos, idiomas, storage
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ class GestorSesion:
         self._motor: Any = None
         self._copiloto: Any = None
         self._modo = "normal"
+        self._idioma = idiomas.preferido()     # elegido: "auto" o código
         self._origen: str | None = None        # "manual" | "auto"
         self._inicio_mono: float | None = None
         self._vigilante: Any = None
@@ -67,6 +68,29 @@ class GestorSesion:
                 except Exception:  # noqa: BLE001
                     pass
 
+    @property
+    def idioma(self) -> str:
+        return self._idioma
+
+    @idioma.setter
+    def idioma(self, valor: str) -> None:
+        """Cambia el idioma de la reunión en curso y lo recuerda para las siguientes."""
+        valor = idiomas.normalizar(valor)
+        with self._lock:
+            if valor == self._idioma:
+                return
+            self._idioma = valor
+            motor, copiloto = self._motor, self._copiloto
+        try:
+            idiomas.guardar_preferido(valor)
+        except OSError as e:
+            eventos.aviso(f"No se pudo guardar el idioma elegido: {e}", "error")
+        if motor is not None:
+            motor.idioma = valor
+        self._publicar_estado()
+        if copiloto is not None:  # sugerencias en el idioma nuevo cuanto antes
+            copiloto.forzar()
+
     def _get_modo(self) -> str:
         return self._modo
 
@@ -103,7 +127,7 @@ class GestorSesion:
             # Transcripción
             from .transcribe import MotorTranscripcion
 
-            motor = MotorTranscripcion(rid)
+            motor = MotorTranscripcion(rid, idioma=self._idioma, on_idioma=self._publicar_estado)
             motor.iniciar()
             self._motor = motor
 
@@ -252,6 +276,8 @@ class GestorSesion:
                 "grabando": rid is not None,
                 "reunion": reunion,
                 "modo": self._modo,
+                "idioma": self._idioma,
+                "idioma_actual": idiomas.nombre(self._motor.idioma_actual) if self._motor is not None else None,
                 "origen": self._origen,
                 "auto": self._vigilante is not None and bool(getattr(self._vigilante, "activo", False)),
                 "duracion_s": round(time.monotonic() - self._inicio_mono, 1) if self._inicio_mono else 0,

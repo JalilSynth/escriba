@@ -19,11 +19,11 @@ import threading
 import time
 import unicodedata
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 
-from . import eventos, storage
+from . import eventos, idiomas, storage
 from .config import settings
 
 log = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ SR = 16000
 # =====================================================================
 #  Filtro de alucinaciones de Whisper
 # =====================================================================
-# Frases que Whisper suele inventar en silencio/ruido (sobre todo en español), ya normalizadas
+# Frases que Whisper suele inventar en silencio/ruido (en varios idiomas), ya normalizadas
 # (minúsculas, sin acentos ni puntuación). Se comparan por contención.
 _ALUCINACIONES = [
     "gracias por ver el video",
@@ -60,16 +60,31 @@ _ALUCINACIONES = [
     "please subscribe",
     "subtitles by the amara org community",
     "transcribed by",
+    "untertitel im auftrag des zdf",
+    "untertitelung des zdf",
+    "vielen dank furs zuschauen",
+    "vielen dank fur s zuschauen",
+    "obrigado por assistir",
+    "obrigada por assistir",
+    "legendas pela comunidade",
+    "inscreva se no canal",
+    "merci d avoir regarde",
+    "sous titres realises par",
+    "sous titrage st 501",
+    "sottotitoli creati dalla comunita",
+    "grazie per aver guardato",
 ]
 # Textos que son alucinación solo si son el texto completo.
 _EXACTAS = {
     "musica", "musica de fondo", "aplausos", "risas", "suscribete", "dale like",
     "subtitulos", "nos vemos en la proxima", "www", "silencio", "sin audio",
+    "music", "applause", "laughter", "musik", "applaus", "musique", "applaudissements", "aplauso",
 }
 # Textos cortos que solo son alucinación si el modelo dudaba de que hubiera voz.
 _SOSPECHOSOS_CORTOS = {
     "gracias", "muchas gracias", "adios", "chao", "bye", "you", "thank you", "thanks",
     "ok", "okay", "si", "no", "mmm", "eh", "ah", "um", "hmm", "bueno", "y", "a",
+    "danke", "vielen dank", "tschuss", "ja", "nein", "obrigado", "obrigada", "merci", "grazie",
 }
 
 
@@ -104,7 +119,7 @@ def es_alucinacion(texto: str, no_speech_prob: float = 0.0, avg_logprob: float =
     if not texto or not texto.strip():
         return True
     norm = normalizar(texto)
-    if not norm or not re.search(r"[a-z0-9ñ]", norm):
+    if not any(c.isalnum() for c in norm):  # letras de cualquier alfabeto
         return True  # solo símbolos: "♪♪", "...", "*"
     if re.fullmatch(r"[\[\(].*[\]\)]", texto.strip()):
         return True  # "[Música]", "(aplausos)"
@@ -180,19 +195,18 @@ def _es_error_cuda(e: Exception) -> bool:
 
 
 class Transcriptor:
-    """Transcriptor compartido. `transcribir(audio) -> [(inicio, fin, texto)]` (segundos
-    relativos al inicio del audio)."""
-
-    def __init__(self) -> None:
-        self.idioma = settings.idioma or None
+    """Transcriptor compartido. `transcribir(audio, idioma) -> [(inicio, fin, texto)]` (segundos
+    relativos al inicio del audio). El idioma va en cada llamada (`idiomas.AUTO` = detectarlo)
+    porque cada reunión puede tener el suyo."""
 
     def cargar(self) -> str:
         return _cargar_modelo()[1]
 
-    def _segmentos(self, audio: np.ndarray | str, largo: bool = False) -> list[Any]:
+    def _segmentos(self, audio: np.ndarray | str, largo: bool, idioma: str,
+                   detector: idiomas.DetectorIdioma | None) -> tuple[list[Any], Any]:
         modelo, disp = _cargar_modelo()
         kwargs = dict(
-            language=self.idioma,
+            language=None if idioma == idiomas.AUTO else idioma,
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 500},
             beam_size=5 if disp == "cuda" else 2,
@@ -201,31 +215,41 @@ class Transcriptor:
             no_speech_threshold=0.6,
         )
         with _uso_lock:
-            segs, _info = modelo.transcribe(audio, **kwargs)
-            return list(segs)  # el generador hace el trabajo real aquí
+            segs, info = modelo.transcribe(audio, **kwargs)
+            if idioma == idiomas.AUTO and detector is not None:
+                mejor = detector.elegir(info.language, info.language_probability, info.duration_after_vad)
+                if mejor != info.language:  # aún no se ha decodificado nada: repetir es barato
+                    segs, _ = modelo.transcribe(audio, **{**kwargs, "language": mejor})
+            return list(segs), info  # el generador hace el trabajo real aquí; info = lo detectado
 
-    def transcribir_segmentos(self, audio: np.ndarray | str, largo: bool = False) -> list[Any]:
-        """Segmentos crudos de faster-whisper ya filtrados (con fallback CUDA -> CPU)."""
+    def transcribir_segmentos(self, audio: np.ndarray | str, largo: bool = False,
+                              idioma: str = idiomas.AUTO,
+                              detector: idiomas.DetectorIdioma | None = None) -> tuple[list[Any], Any]:
+        """(segmentos ya filtrados, info de faster-whisper), con fallback CUDA -> CPU."""
         if isinstance(audio, np.ndarray):
             audio = np.ascontiguousarray(audio, dtype=np.float32)
             if audio.size < SR * 0.2:
-                return []
+                return [], None
         try:
-            segs = self._segmentos(audio, largo)
+            segs, info = self._segmentos(audio, largo, idioma, detector)
         except Exception as e:  # noqa: BLE001
             if _modelo_disp == "cuda" and _es_error_cuda(e):
                 eventos.aviso(f"Whisper falló en GPU ({e}); usando CPU (más lento).", "error")
                 _cargar_modelo(forzar_cpu=True)
-                segs = self._segmentos(audio, largo)
+                segs, info = self._segmentos(audio, largo, idioma, detector)
             else:
                 raise
         return [s for s in segs if not es_alucinacion(
             s.text, getattr(s, "no_speech_prob", 0.0), getattr(s, "avg_logprob", 0.0),
-            getattr(s, "compression_ratio", 1.0))]
+            getattr(s, "compression_ratio", 1.0))], info
 
-    def transcribir(self, audio: np.ndarray) -> list[tuple[float, float, str]]:
-        return [(float(s.start), float(s.end), s.text.strip())
-                for s in self.transcribir_segmentos(audio)]
+    def transcribir(self, audio: np.ndarray, idioma: str = idiomas.AUTO,
+                    detector: idiomas.DetectorIdioma | None = None,
+                    hablante: str = "ellos") -> list[tuple[float, float, str]]:
+        segs, info = self.transcribir_segmentos(audio, idioma=idioma, detector=detector)
+        if segs and detector is not None and idioma == idiomas.AUTO:
+            detector.registrar(info.language, info.language_probability, info.duration_after_vad, hablante)
+        return [(float(s.start), float(s.end), s.text.strip()) for s in segs]
 
 
 _transcriptor: Transcriptor | None = None
@@ -246,10 +270,19 @@ class MotorTranscripcion:
 
     Anti-eco: si no hay audífonos, el micrófono capta lo que suena por los altavoces; un
     segmento "yo" muy parecido (≥ 80 %) a un segmento "ellos" de los últimos ~15 s se descarta.
+
+    `idioma` se puede cambiar con la reunión en marcha. El idioma vigente (elegido o detectado) se
+    guarda en `reuniones.idioma`, de donde lo lee brain; `on_idioma` avisa cuando cambia.
     """
 
-    def __init__(self, reunion_id: int, transcriptor_: Transcriptor | None = None):
+    def __init__(self, reunion_id: int, transcriptor_: Transcriptor | None = None,
+                 idioma: str | None = None, on_idioma: Callable[[], None] | None = None):
         self.reunion_id = reunion_id
+        self._idioma = idiomas.preferido() if idioma is None else idiomas.normalizar(idioma)
+        self._detector = idiomas.DetectorIdioma()
+        self._on_idioma = on_idioma
+        self._idioma_guardado: str | None = None
+        self._lock_idioma = threading.Lock()
         self.tr = transcriptor_ or transcriptor()
         self.cola: queue.Queue = queue.Queue()
         self._hilo: threading.Thread | None = None
@@ -257,6 +290,37 @@ class MotorTranscripcion:
         self._recientes: list[tuple[float, str, str]] = []  # (t_fin, hablante, texto_norm)
         self._aviso_atraso = 0.0
         self.procesados = 0
+
+    # ------------------------------------------------------------ idioma
+    @property
+    def idioma(self) -> str:
+        return self._idioma
+
+    @idioma.setter
+    def idioma(self, valor: str) -> None:
+        self._idioma = idiomas.normalizar(valor)
+        self._sincronizar_idioma()
+
+    @property
+    def idioma_actual(self) -> str | None:
+        """Código del idioma vigente; None si está en automático y aún no se detecta."""
+        return self._detector.actual if self._idioma == idiomas.AUTO else self._idioma
+
+    def _sincronizar_idioma(self, final: bool = False) -> None:
+        with self._lock_idioma:
+            codigo = self.idioma_actual
+            if final and self._idioma == idiomas.AUTO:
+                codigo = self._detector.global_  # la minuta va en el idioma de toda la reunión
+            if codigo == self._idioma_guardado:
+                return
+            try:
+                storage.actualizar_reunion(self.reunion_id, idioma=codigo)
+            except Exception:  # noqa: BLE001 — se reintenta en el siguiente bloque
+                log.exception("No se pudo guardar el idioma de la reunión")
+                return
+            self._idioma_guardado = codigo
+        if self._on_idioma and not final:
+            self._on_idioma()
 
     # ------------------------------------------------------------ control
     def iniciar(self) -> None:
@@ -295,6 +359,7 @@ class MotorTranscripcion:
 
     # ------------------------------------------------------------ internos
     def _bucle(self) -> None:
+        self._sincronizar_idioma()
         try:
             self.tr.cargar()
         except Exception as e:  # noqa: BLE001
@@ -306,12 +371,15 @@ class MotorTranscripcion:
                 break
             audio, hablante, t0 = item
             try:
-                for ini, fin, texto in self.tr.transcribir(audio):
+                textos = self.tr.transcribir(audio, self._idioma, self._detector, hablante)
+                self._sincronizar_idioma()
+                for ini, fin, texto in textos:
                     self._guardar(t0 + ini, t0 + fin, hablante, texto)
                 self.procesados += 1
             except Exception as e:  # noqa: BLE001
                 log.exception("Error transcribiendo")
                 eventos.aviso(f"Error al transcribir: {e}", "error")
+        self._sincronizar_idioma(final=True)
 
     def es_duplicado(self, t_fin: float, hablante: str, texto: str) -> bool:
         norm = normalizar(texto)
@@ -338,7 +406,8 @@ class MotorTranscripcion:
 #  Importar grabaciones
 # =====================================================================
 def transcribir_archivo(ruta: str | Path, titulo: str | None = None, tipo: str = "reunion",
-                        curso_id: int | None = None, hablante: str = "ellos") -> int:
+                        curso_id: int | None = None, hablante: str = "ellos",
+                        idioma: str | None = None) -> int:
     """Transcribe un archivo de audio/video (wav, mp3, m4a, mp4...) como una reunión nueva.
 
     Devuelve el `reunion_id`. La decodificación la hace faster-whisper (PyAV), no requiere
@@ -347,6 +416,7 @@ def transcribir_archivo(ruta: str | Path, titulo: str | None = None, tipo: str =
     ruta = Path(ruta)
     if not ruta.exists():
         raise FileNotFoundError(ruta)
+    idioma = idiomas.preferido() if idioma is None else idiomas.normalizar(idioma)
     from faster_whisper.audio import decode_audio  # type: ignore
 
     audio = decode_audio(str(ruta), sampling_rate=SR)
@@ -354,7 +424,10 @@ def transcribir_archivo(ruta: str | Path, titulo: str | None = None, tipo: str =
     eventos.aviso(f"Transcribiendo '{ruta.name}' ({len(audio) / SR / 60:.1f} min)…")
     n = 0
     try:
-        for s in transcriptor().transcribir_segmentos(audio, largo=True):
+        segs, info = transcriptor().transcribir_segmentos(audio, largo=True, idioma=idioma)
+        if info is not None:
+            storage.actualizar_reunion(rid, idioma=info.language)
+        for s in segs:
             texto = s.text.strip()
             if texto:
                 storage.agregar_segmento(rid, round(float(s.start), 2), round(float(s.end), 2), hablante, texto)

@@ -31,7 +31,7 @@ import anthropic
 import pydantic
 from pydantic import BaseModel, Field
 
-from . import eventos, storage
+from . import eventos, idiomas, storage
 from .config import settings
 
 log = logging.getLogger(__name__)
@@ -515,8 +515,8 @@ habilidades que no estén en el perfil. Si algo no está en el perfil, propón c
 dilo explícitamente cuando falte información.
 - Habla como la persona: frases en primera persona, naturales, como se dicen en una videollamada, no como \
 se escriben. Si el perfil muestra su forma de expresarse, imítala.
-- Idioma: explicaciones en español. Las frases para decir en voz alta van en el idioma en que se está \
-llevando la reunión (si es en inglés, en inglés).
+- Idioma: sigue la sección «IDIOMA DE SALIDA» del final. Estas instrucciones y sus ejemplos están en \
+español solo por comodidad: no decidas el idioma por ellos ni por el del perfil.
 - Concisión extrema: la persona te lee mientras escucha. Sin relleno, sin saludos, sin advertencias genéricas.
 
 Perfil de la persona (CV, objetivos, historias STAR, forma de hablar). Puede estar vacío:
@@ -525,11 +525,32 @@ Perfil de la persona (CV, objetivos, historias STAR, forma de hablar). Puede est
 </perfil>"""
 
 
-def _sistema(tarea: str, contexto_estable: str | None = None) -> list[dict]:
+_CAMPOS_FIJOS = ("No traduzcas las claves del JSON ni los valores fijos que pide el formato (el «tipo» de cada "
+                 "sugerencia, el responsable \"yo\").")
+
+
+def _idioma_salida(reunion: dict | None, *, segun_pregunta: bool = False) -> str:
+    """Instrucción de idioma para lo que se escribe sobre una reunión."""
+    nombre = idiomas.nombre((reunion or {}).get("idioma"))
+    cual = nombre.lower() if nombre else "el idioma que predomina en la transcripción"
+    if segun_pregunta:
+        return (f"Responde en el idioma de la pregunta. La reunión es en {cual}: toda frase para decir en voz "
+                "alta va en ese idioma.")
+    return (f"El idioma de la reunión es {cual}. Escribe TODO en ese idioma: sugerencias, respuestas, resumen, "
+            "explicaciones, alertas, títulos y encabezados de sección (traduce los que aparecen en español en la "
+            "tarea). Hazlo aunque el resumen o las sugerencias anteriores estén en otro idioma. " + _CAMPOS_FIJOS)
+
+
+IDIOMA_PREPARACION = ("Explicaciones en español. Lo que la persona dirá en voz alta (pitch, respuestas, preguntas "
+                      "para ellos) va en el idioma en que será el evento, según la invitación o la vacante; si no "
+                      "se deduce, en español.")
+
+
+def _sistema(tarea: str, contexto_estable: str | None = None, *, idioma: str = "Español.") -> list[dict]:
     """Bloques de sistema con prompt caching.
 
     Orden de estable a variable: [base + perfil] (cacheado) → [instrucciones de la tarea] (cacheado)
-    → [contexto de la reunión/preparación] (cacheado; estable durante toda la reunión).
+    → [contexto de la reunión/preparación] (cacheado; estable durante toda la reunión) → [idioma de salida].
     Nada volátil (hora, transcripción) va aquí: eso va en el mensaje del usuario.
     """
     perfil = _perfil() or ("(La persona aún no ha creado su perfil en perfil/perfil.md. No supongas "
@@ -542,6 +563,7 @@ def _sistema(tarea: str, contexto_estable: str | None = None) -> list[dict]:
     if contexto_estable:
         bloques.append({"type": "text", "text": "Contexto de esta sesión:\n" + contexto_estable,
                         "cache_control": {"type": "ephemeral"}})
+    bloques.append({"type": "text", "text": "IDIOMA DE SALIDA: " + idioma})
     return bloques
 
 
@@ -698,7 +720,8 @@ def copiloto_en_vivo(reunion_id: int, modo: str = "normal", *, resumen_previo: s
             f"Transcripción reciente (puede tener errores de reconocimiento):\n{_dato('transcripcion', ventana)}\n\n"
             "Actualiza el panel."
         )
-        system = _sistema(TAREA_COPILOTO + "\n\n" + MODO_INSTRUCCIONES[modo], _contexto_reunion(reunion))
+        system = _sistema(TAREA_COPILOTO + "\n\n" + MODO_INSTRUCCIONES[modo], _contexto_reunion(reunion),
+                          idioma=_idioma_salida(reunion))
         # En dinámica y entrevista la calidad importa más que el costo: modelo principal con effort bajo
         modelo = settings.modelo_claude if modo in ("dinamica", "entrevista") else settings.modelo_rapido
         datos = _llamar_json(modelo, system, usuario, Copiloto,
@@ -795,7 +818,7 @@ class CopilotoLoop:
             nuevos = storage.segmentos(self.reunion_id, desde_id=self._ultimo_id)
         except Exception:
             return False
-        return any(s["hablante"] != "yo" and "?" in s["texto"] for s in nuevos)
+        return any(s["hablante"] != "yo" and any(c in s["texto"] for c in "?？؟") for s in nuevos)
 
     def _esperar(self) -> bool:
         """Espera el intervalo (re-evaluando el modo) o un forzar(). Devuelve True si fue forzado."""
@@ -873,7 +896,8 @@ def resumir_ultimos(reunion_id: int, minutos: float = 5) -> str:
         usuario = (f"Resume los últimos {minutos:g} minutos.\n\n"
                    f"Transcripción (puede tener errores de reconocimiento):\n"
                    f"{_dato('transcripcion', _recortar(texto, 60_000, 'final'))}")
-        md = _llamar_texto(settings.modelo_rapido, _sistema(TAREA_RESUMEN, _contexto_reunion(reunion)), usuario,
+        md = _llamar_texto(settings.modelo_rapido, _sistema(TAREA_RESUMEN, _contexto_reunion(reunion),
+                                                             idioma=_idioma_salida(reunion)), usuario,
                            max_tokens=4000, effort="low", que="resumen", stream=False)
         eventos.publicar("resumen", {"reunion_id": reunion_id, "minutos": minutos, "markdown": md})
         return md
@@ -926,7 +950,9 @@ def resolver_problema(reunion_id: int | None = None, minutos: float = 4, texto: 
     if not partes:
         return "_No hay transcripción reciente ni texto del problema._"
     try:
-        md = _llamar_texto(settings.modelo_claude, _sistema(TAREA_RESOLVER), "\n\n".join(partes),
+        reunion = storage.obtener_reunion(reunion_id) if reunion_id is not None else None
+        idioma = _idioma_salida(reunion) if reunion else "El idioma del enunciado del problema."
+        md = _llamar_texto(settings.modelo_claude, _sistema(TAREA_RESOLVER, idioma=idioma), "\n\n".join(partes),
                            max_tokens=16000, effort="high", que="resolver problema", stream=True)
     except ErrorClaude as e:
         _avisar(str(e), "error", cada_seg=0)
@@ -966,7 +992,8 @@ def preguntar(pregunta: str, reunion_id: int | None = None) -> str:
                 f"- {t['descripcion']} (responsable: {t.get('responsable') or '?'}, fecha: {t.get('fecha_limite') or 'sin fecha'})"
                 for t in tareas)))
         partes.append(f"Pregunta de la persona: {pregunta}")
-        md = _llamar_texto(settings.modelo_claude, _sistema(TAREA_PREGUNTAR), "\n\n".join(partes),
+        idioma = _idioma_salida(reunion, segun_pregunta=True) if reunion else "El idioma de la pregunta."
+        md = _llamar_texto(settings.modelo_claude, _sistema(TAREA_PREGUNTAR, idioma=idioma), "\n\n".join(partes),
                            max_tokens=8000, effort="low" if en_vivo else "medium", que="pregunta")
         eventos.publicar("respuesta", {"pregunta": pregunta, "markdown": md})
         return md
@@ -1062,7 +1089,8 @@ def _normalizar_responsable(r: str | None) -> str | None:
     if not r:
         return None
     r2 = r.strip()
-    if r2.lower() in {"yo", "mí", "mi", "me", "persona", "la persona", "usuario", "usuaria", "i", "me (yo)"}:
+    if r2.lower() in {"yo", "mí", "mi", "me", "persona", "la persona", "usuario", "usuaria", "i", "myself", "ich", "eu",
+                      "me (yo)"}:
         return "yo"
     return r2
 
@@ -1104,7 +1132,8 @@ def minuta_final(reunion_id: int) -> str:
                       + _dato("transcripcion", _recortar(texto, MAX_CHARS_TRANSCRIPCION, "extremos")))
         partes.append("Escribe la minuta.")
 
-        system = _sistema(TAREA_MINUTA_COMUN + "\n\n" + TAREA_MINUTA_TIPO[tipo], _contexto_reunion(reunion))
+        system = _sistema(TAREA_MINUTA_COMUN + "\n\n" + TAREA_MINUTA_TIPO[tipo], _contexto_reunion(reunion),
+                          idioma=_idioma_salida(reunion))
         minuta = _llamar_json(settings.modelo_claude, system, "\n\n".join(partes), Minuta,
                               max_tokens=32000, effort="high", que="minuta", stream=True)
         md = minuta.markdown.strip()
@@ -1217,7 +1246,7 @@ def preparar_evento(titulo: str, descripcion: str = "", inicio: Any = None, asis
             partes.append("Historial relacionado: (nada encontrado)")
         partes.append("Escribe la preparación.")
 
-        md = _llamar_texto(settings.modelo_claude, _sistema(TAREA_PREPARACION), "\n\n".join(partes),
+        md = _llamar_texto(settings.modelo_claude, _sistema(TAREA_PREPARACION, idioma=IDIOMA_PREPARACION), "\n\n".join(partes),
                            max_tokens=16000, effort="high", que="preparación")
         try:
             storage.guardar_preparacion(titulo, md, evento_uid=evento_uid, inicio=inicio_txt)

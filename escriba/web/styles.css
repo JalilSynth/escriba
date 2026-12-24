@@ -145,6 +145,8 @@ input[type=date] { color-scheme: dark; }
 .modo.activo { background: var(--panel-2); color: var(--texto); box-shadow: inset 0 0 0 1px #3a4152; }
 .modo-dinamica { color: var(--ambar); }
 .modo-dinamica.activo { background: var(--ambar); color: #1d1405; box-shadow: none; }
+.idioma { display: inline-flex; align-items: center; gap: .35rem; }
+.idioma select { width: auto; max-width: 15rem; padding: .35rem .5rem; font-size: .9rem; }
 .grupo-botones { display: inline-flex; align-items: center; gap: .35rem; }
 .etiqueta-grupo { color: var(--muted); font-size: .82rem; font-weight: 600; margin-right: .15rem; }
 .pregunta-form { flex: 1; min-width: 220px; display: flex; }
@@ -377,6 +379,7 @@ mark { background: rgba(255, 181, 71, .3); color: inherit; border-radius: 3px; p
 .compacto .grupo-botones { flex: 1; }
 .compacto .grupo-botones .btn { flex: 1; padding: .3rem .3rem; font-size: .8rem; }
 .compacto .etiqueta-grupo { display: none; }
+.compacto .idioma select { max-width: 9.5rem; padding: .25rem .35rem; font-size: .8rem; }
 .compacto #btnSugerir { padding: .3rem .7rem; font-size: .85rem; }
 .compacto .pregunta-form { display: none; }
 .compacto .vivo-grid { grid-template-columns: 1fr; }

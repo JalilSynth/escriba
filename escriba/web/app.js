@@ -359,6 +359,7 @@ function aplicarEstado(e) {
   $("#inicioSesion").classList.toggle("oculto", grabando);
 
   pintarModo(e.modo || "normal");
+  pintarIdioma(e.idioma, e.idioma_actual);
   $("#autoToggle").checked = !!e.auto;
 
   if (reunion && reunion.id && (reunion.id !== st.reunionId || st.rehidratar)) {
@@ -376,6 +377,43 @@ function pintarModo(modo) {
   });
   document.body.classList.toggle("modo-dinamica-activo", modo === "dinamica");
   document.body.classList.toggle("modo-entrevista", modo === "entrevista");
+}
+
+function pintarIdioma(idioma, actual) {
+  $("#idiomaCtl").classList.toggle("oculto", !idioma);
+  if (!idioma) return;
+  const sel = $("#idiomaSel");
+  sel.options[0].textContent = idioma === "auto" && actual ? `Automático (${actual})` : "Automático";
+  sel.value = idioma;
+}
+
+async function cargarIdiomas() {
+  const sel = $("#idiomaSel");
+  try {
+    const { frecuentes, todos } = await api("/api/idiomas");
+    [["Frecuentes", frecuentes], ["Todos", todos]].forEach(([titulo, lista]) => {
+      const grupo = document.createElement("optgroup");
+      grupo.label = titulo;
+      lista.forEach((i) => grupo.append(new Option(i.nombre, i.codigo)));
+      sel.append(grupo);
+    });
+    pintarIdioma(st.estado.idioma, st.estado.idioma_actual);
+  } catch (err) {
+    toast(`No pude cargar los idiomas: ${err.message}`, { nivel: "error" });
+  }
+}
+
+async function cambiarIdioma(idioma) {
+  const { idioma: previo, idioma_actual: actual } = st.estado;
+  try {
+    await api("/api/idioma", { method: "POST", body: { idioma } });
+    st.estado.idioma = idioma;
+    toast(idioma === "auto" ? "Escriba detectará el idioma de la reunión."
+      : `Idioma: ${$("#idiomaSel").selectedOptions[0].textContent}.`, { ms: 3500 });
+  } catch (err) {
+    pintarIdioma(previo, actual);
+    toast(`No pude cambiar el idioma: ${err.message}`, { nivel: "error" });
+  }
 }
 
 async function hidratar(reunionId, nueva) {
@@ -673,6 +711,8 @@ $("#btnSugerir").addEventListener("click", sugerirYa);
 $("#btnResolver")?.addEventListener("click", resolverProblema);
 $$("[data-resumir]").forEach((b) => b.addEventListener("click", () => resumir(Number(b.dataset.resumir))));
 $$(".modo").forEach((b) => b.addEventListener("click", () => cambiarModo(b.dataset.modo)));
+$("#idiomaSel").addEventListener("change", (e) => cambiarIdioma(e.target.value));
+cargarIdiomas();
 $("#preguntaForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const inp = $("#preguntaInput");

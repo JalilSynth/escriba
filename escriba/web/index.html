@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Escriba</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=2">
   <script>
     // Aplica el modo compacto antes de pintar para evitar parpadeos.
     if (new URLSearchParams(location.search).get("compacto") === "1") {
@@ -53,6 +53,11 @@
         <button class="modo" data-modo="entrevista" role="radio">Entrevista</button>
         <button class="modo" data-modo="clase" role="radio">Clase</button>
       </div>
+
+      <label class="idioma oculto" id="idiomaCtl" title="Idioma de la reunión: transcripción, sugerencias, resúmenes y minuta">
+        <span class="etiqueta-grupo">Idioma</span>
+        <select id="idiomaSel" aria-label="Idioma de la reunión"><option value="auto">Automático</option></select>
+      </label>
 
       <div class="grupo-botones">
         <span class="etiqueta-grupo">Resumir</span>
@@ -256,6 +261,6 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>
