@@ -24,6 +24,7 @@ import shutil
 import sqlite3
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -155,6 +156,81 @@ def _imprimir_segmentos_hasta_ctrl_c() -> None:
         eventos.desuscribir(q)
 
 
+def _api_abierta(ruta: str, cuerpo: dict | None = None, espera: float = 3) -> dict | None:
+    """Llama a la API del Escriba que ya esté abierto en el puerto; None si no responde."""
+    import json
+    import urllib.request
+
+    datos = None if cuerpo is None else json.dumps(cuerpo).encode()
+    pet = urllib.request.Request(_url_panel().rstrip("/") + ruta, data=datos,
+                                 headers={"Content-Type": "application/json"})
+    abridor = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with abridor.open(pet, timeout=espera) as r:
+            res = json.loads(r.read())
+        return res if isinstance(res, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _pid_en_puerto(netstat: str, puerto: int) -> int | None:
+    """PID que escucha en `puerto` según `netstat -ano` (no depende del idioma de Windows)."""
+    for linea in netstat.splitlines():
+        c = linea.split()
+        if len(c) >= 5 and c[0] == "TCP" and c[1].endswith(f":{puerto}") and c[2].endswith(":0"):
+            return int(c[-1])
+    return None
+
+
+def _cerrar_escriba_abierto() -> bool:
+    """Si ya hay un Escriba abierto, ofrece cerrarlo. Devuelve True si se puede arrancar.
+
+    Sin esto, el nuevo no puede usar el puerto y el navegador muestra el panel del anterior, que
+    puede tener una versión vieja del código.
+    """
+    import subprocess
+
+    from .config import settings
+
+    estado = _api_abierta("/api/estado")
+    if estado is None or "grabando" not in estado:
+        return True
+    grabando = bool(estado.get("grabando"))
+    print(f"{OPC} Ya hay un Escriba abierto" + (" y está GRABANDO una reunión." if grabando else "."))
+    if sys.platform != "win32":
+        print("Ciérralo antes de abrir otro.")
+        return False
+    pregunta = "¿Detener la grabación, guardar y abrir el nuevo?" if grabando else "¿Cerrarlo y abrir el nuevo?"
+    try:
+        if input(f"{pregunta} [s/N] ").strip().lower() not in ("s", "si", "sí", "y"):
+            print("Se queda abierto el anterior.")
+            return False
+    except EOFError:
+        return False
+    if grabando:
+        rid = (estado.get("reunion") or {}).get("id")
+        _api_abierta("/api/sesion/detener", {"generar_minuta": True}, espera=30)
+        print("Guardando la reunión y su minuta (hasta 3 min)…")
+        limite = time.monotonic() + 180
+        while rid and time.monotonic() < limite:
+            if (_api_abierta(f"/api/reuniones/{rid}") or {}).get("resumen_md"):
+                break
+            time.sleep(3)
+        else:
+            print(f"{MAL} La minuta no terminó a tiempo; la transcripción sí quedó guardada.")
+    salida = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, errors="replace").stdout
+    pid = _pid_en_puerto(salida, settings.puerto)
+    if pid:
+        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
+    for _ in range(20):
+        if _api_abierta("/api/estado", espera=1) is None:
+            print(f"{OK} Escriba anterior cerrado.")
+            return True
+        time.sleep(0.5)
+    print(f"{MAL} No pude cerrarlo. Cierra su ventana negra (o reinicia la PC) y vuelve a abrir Escriba.")
+    return False
+
+
 AYUDA_IDIOMA = "auto o código (es, en, de, pt…); por defecto, el último que elegiste"
 
 
@@ -169,6 +245,9 @@ def _idioma(valor: str) -> str:
 
 # ---------------------------------------------------------------- comandos
 def cmd_iniciar(args: argparse.Namespace) -> int:
+    if not _cerrar_escriba_abierto():
+        return 1
+
     from . import calendario, cursos, storage
     from .config import settings
 

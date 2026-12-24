@@ -13,7 +13,7 @@ settings.data_dir = Path(_tmp.name)
 
 import numpy as np  # noqa: E402
 
-from escriba import brain, idiomas, storage, transcribe  # noqa: E402
+from escriba import brain, cli, idiomas, storage, transcribe  # noqa: E402
 
 AUDIO = np.zeros(16000 * 4, dtype=np.float32)
 
@@ -120,6 +120,40 @@ class Prompts(unittest.TestCase):
         self.assertEqual(len(vistos), 5)
         for v in vistos:
             self.assertIn("inglés", v)
+
+
+class YaAbierto(unittest.TestCase):
+    NETSTAT = """
+  Proto  Dirección local        Dirección remota       Estado           PID
+  TCP    127.0.0.1:8765         127.0.0.1:51000        ESTABLISHED      999
+  TCP    127.0.0.1:8765         0.0.0.0:0              LISTENING        4321
+"""
+
+    def probar(self, estados, respuesta):
+        llamadas = []
+
+        def api(ruta, cuerpo=None, espera=3):
+            llamadas.append(ruta)
+            if ruta == "/api/estado":
+                return estados.pop(0)
+            return {"resumen_md": "ok"}
+
+        with mock.patch.object(cli, "_api_abierta", api), mock.patch("builtins.input", return_value=respuesta), \
+                mock.patch.object(cli.sys, "platform", "win32"), mock.patch("builtins.print"), \
+                mock.patch("subprocess.run", return_value=SimpleNamespace(stdout=self.NETSTAT)) as run:
+            return cli._cerrar_escriba_abierto(), llamadas, [c.args[0] for c in run.call_args_list]
+
+    def test_puerto_libre(self):
+        self.assertEqual(self.probar([None], "")[::2], (True, []))
+
+    def test_no_toca_nada_sin_confirmar(self):
+        self.assertEqual(self.probar([{"grabando": True}], ""), (False, ["/api/estado"], []))
+
+    def test_guarda_la_reunion_y_cierra_el_anterior(self):
+        ok, llamadas, comandos = self.probar([{"grabando": True, "reunion": {"id": 7}}, None], "s")
+        self.assertTrue(ok)
+        self.assertEqual(llamadas[1:3], ["/api/sesion/detener", "/api/reuniones/7"])
+        self.assertEqual(comandos[-1], ["taskkill", "/PID", "4321", "/F"])
 
 
 class Migracion(unittest.TestCase):

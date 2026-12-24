@@ -52,5 +52,7 @@ Copiloto local para reuniones de Teams y Google Meet (Windows):
 ## Estado (23 dic 2026)
 - Usada en reuniones reales en Windows. Agregado el idioma por reunión (antes estaba fijo en español).
 
+- `iniciar` detecta si ya hay otro Escriba en el puerto y ofrece cerrarlo (antes el navegador abría el panel viejo).
+
 ## Historial (17 dic 2026)
 - v0.1.0 construida y probada en Linux con Claude simulado (servidor, sesión, copiloto, resolver, minuta).

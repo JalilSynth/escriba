@@ -289,6 +289,7 @@ pon un límite de gasto en *Billing* si quieres. Para gastar menos: sube `copilo
 | Error 429 / "rate limit" o saldo | Revisa tu saldo y límites en Claude Console. El copiloto se recupera solo. |
 | No detecta la reunión | Inicia la sesión manualmente desde el panel. En Meet, la pestaña debe tener el título "Meet - ...". |
 | El calendario no carga | Copia de nuevo la URL secreta completa; en Outlook publica con "todos los detalles". Corre `diagnostico`. |
+| "Ya hay un Escriba abierto" o no ves los cambios | Responde `s` para cerrar el anterior; cerrar la pestaña del navegador no lo cierra. |
 | "El puerto 8765 está en uso" | Cambia `puerto` en `config.yaml` o cierra la otra ventana de Escriba. |
 | Falla la instalación de PyAudioWPatch / faster-whisper | Usa Python 3.11 o 3.12 de python.org y vuelve a correr `instalar.bat`. |
 | Ver el error completo | `set ESCRIBA_DEBUG=1` antes del comando (o ponlo en `.env`). |
