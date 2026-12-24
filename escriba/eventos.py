@@ -6,7 +6,7 @@ El servidor web se suscribe con `suscribir()` y reenvía todo por WebSocket.
 Tipos de evento usados en el proyecto:
   estado       {"grabando": bool, "reunion": dict|None, "modo": str}
   segmento     dict de storage.segmentos (id, reunion_id, t_inicio, t_fin, hablante, texto)
-  copiloto     dict devuelto por brain.copiloto_en_vivo (+ "reunion_id")
+  copiloto     dict devuelto por brain.copiloto_en_vivo (+ "reunion_id", "copiloto_id")
   resumen      {"reunion_id", "minutos", "markdown"}
   respuesta    {"pregunta", "markdown"}
   minuta       {"reunion_id", "markdown"}

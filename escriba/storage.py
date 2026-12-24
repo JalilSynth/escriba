@@ -205,10 +205,11 @@ def buscar(texto: str, limite: int = 30) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------- copiloto
-def guardar_copiloto(reunion_id: int, datos: dict[str, Any]) -> None:
+def guardar_copiloto(reunion_id: int, datos: dict[str, Any]) -> int:
     with conectar() as con:
-        con.execute("INSERT INTO copiloto(reunion_id,creado,datos_json) VALUES (?,?,?)",
-                    (reunion_id, ahora(), json.dumps(datos, ensure_ascii=False)))
+        cur = con.execute("INSERT INTO copiloto(reunion_id,creado,datos_json) VALUES (?,?,?)",
+                          (reunion_id, ahora(), json.dumps(datos, ensure_ascii=False)))
+        return int(cur.lastrowid)
 
 
 def ultimo_copiloto(reunion_id: int) -> dict[str, Any] | None:
@@ -216,6 +217,20 @@ def ultimo_copiloto(reunion_id: int) -> dict[str, Any] | None:
         r = con.execute("SELECT datos_json FROM copiloto WHERE reunion_id=? ORDER BY id DESC LIMIT 1",
                         (reunion_id,)).fetchone()
         return json.loads(r["datos_json"]) if r else None
+
+
+def historial_copiloto(reunion_id: int) -> list[dict[str, Any]]:
+    """Sugerencias y respuestas de toda la reunión, de la más antigua a la más reciente."""
+    with conectar() as con:
+        filas = _rows(con.execute("SELECT id,creado,datos_json FROM copiloto WHERE reunion_id=? ORDER BY id",
+                                  (reunion_id,)))
+    historial = []
+    for f in filas:
+        datos = json.loads(f["datos_json"])
+        historial.append({"copiloto_id": f["id"], "creado": f["creado"],
+                          "preguntas_para_mi": datos.get("preguntas_para_mi") or [],
+                          "sugerencias_participacion": datos.get("sugerencias_participacion") or []})
+    return historial
 
 
 # ---------------------------------------------------------------- cursos

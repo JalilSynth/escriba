@@ -189,46 +189,43 @@ input[type=date] { color-scheme: dark; }
 .frescura { font-size: .78rem; color: var(--muted); }
 .frescura.pensando { color: var(--acento); }
 
-/* Orden del panel: en entrevista "Te preguntaron" va primero */
+/* Orden del panel */
 .panel-copiloto > .alerta { order: 0; }
 .panel-copiloto > .inicio-sesion { order: 1; }
 .panel-copiloto > .bloque-sugerencias { order: 2; }
-.panel-copiloto > .bloque-preguntas { order: 3; }
 .panel-copiloto > .bloque-contexto { order: 4; }
 .panel-copiloto > .bloque-doble { order: 5; }
 .panel-copiloto > #bloquePendientes { order: 6; }
-.modo-entrevista .panel-copiloto > .bloque-preguntas { order: 1; }
 
 /* Tarjetas de sugerencia */
-.sugerencias { display: flex; flex-direction: column; gap: .6rem; }
+.sug-marco { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.sugerencias { max-height: 60vh; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; padding-right: .3rem; }
+.lote { display: flex; flex-direction: column; gap: .6rem; }
+.lote + .lote { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--borde); }
+.nuevas-sug { top: .5rem; bottom: auto; }
 .sug {
   background: var(--panel-2); border: 1px solid var(--borde); border-left: 5px solid var(--gris);
   border-radius: 10px; padding: .75rem .9rem .7rem; display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem;
   animation: entrar .35s ease-out;
 }
 @keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.sug .tipo { grid-column: 1; font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gris); }
-.sug .texto { grid-column: 1; font-size: 1.32rem; line-height: 1.42; font-weight: 500; color: #f4f6fa; }
+.sug-cab { grid-column: 1; display: flex; align-items: baseline; gap: .55rem; }
+.sug .numero { font-size: 1.05rem; font-weight: 800; color: var(--texto); font-variant-numeric: tabular-nums; }
+.sug .hora { font-size: .75rem; color: var(--muted); }
+.sug .tipo { font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gris); }
+.sug .q { grid-column: 1; margin: 0; font-style: italic; color: var(--texto-2); }
+.sug .texto { grid-column: 1; margin: 0; font-size: 1.32rem; line-height: 1.42; font-weight: 500; color: #f4f6fa; }
 .sug .porque { grid-column: 1; font-size: .85rem; color: var(--muted); }
-.sug .copiar { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+.sug .copiar { grid-column: 2; grid-row: 1 / span 4; align-self: start; }
 .sug.t-aportar { border-left-color: var(--verde); } .sug.t-aportar .tipo { color: var(--verde); }
 .sug.t-preguntar { border-left-color: var(--acento); } .sug.t-preguntar .tipo { color: var(--acento); }
 .sug.t-resolver { border-left-color: var(--morado); } .sug.t-resolver .tipo { color: var(--morado); }
 .sug.t-conectar { border-left-color: var(--turquesa); } .sug.t-conectar .tipo { color: var(--turquesa); }
 .sug.t-resumir { border-left-color: var(--gris); }
+.sug.t-respuesta { border-color: rgba(91, 157, 255, .45); border-left-color: var(--acento); background: rgba(91, 157, 255, .1); } .sug.t-respuesta .tipo { color: var(--acento); }
+.lote:not(:first-child) .sug { animation: none; }
+.lote:not(:first-child) .texto { font-size: 1.12rem; color: var(--texto-2); }
 .copiar.ok { border-color: var(--verde); color: var(--verde); }
-
-.anteriores summary { cursor: pointer; color: var(--muted); font-size: .85rem; font-weight: 600; padding: .2rem 0; }
-.anteriores .sug { opacity: .65; animation: none; margin-top: .45rem; }
-.anteriores .sug .texto { font-size: 1.05rem; }
-
-/* Te preguntaron */
-.bloque-preguntas { background: rgba(91, 157, 255, .07); border: 1px solid rgba(91, 157, 255, .35); border-radius: 10px; padding: .8rem .9rem; }
-.bloque-preguntas h3 { color: var(--acento); }
-.pregunta-item + .pregunta-item { border-top: 1px solid var(--borde); padding-top: .6rem; margin-top: .6rem; }
-.pregunta-item .q { color: var(--texto-2); font-style: italic; font-size: 1rem; margin-bottom: .3rem; }
-.pregunta-item .a { font-size: 1.18rem; line-height: 1.45; color: #f4f6fa; }
-.pregunta-item .acciones { margin-top: .35rem; }
 
 /* Contexto */
 .tema { font-size: 1.1rem; font-weight: 700; margin: 0; }
@@ -387,16 +384,18 @@ mark { background: rgba(255, 181, 71, .3); color: inherit; border-radius: 3px; p
 .compacto .bloque-contexto,
 .compacto .bloque-doble,
 .compacto #bloquePendientes,
-.compacto .anteriores,
 .compacto .atajos,
 .compacto .inicio-sesion p { display: none !important; }
 .compacto .panel-copiloto { padding: .7rem; gap: .7rem; }
 .compacto .alerta { font-size: 1.08rem; padding: .55rem .7rem; }
+.compacto .bloque-sugerencias { flex: 1 0 12rem; min-height: 0; }
+.compacto .sug-marco { flex: 1; }
+.compacto .sugerencias { flex: 1 1 0; max-height: none; }
+.compacto .lote:not(:first-child) .texto { font-size: 1rem; }
 .compacto .sug { padding: .55rem .65rem; grid-template-columns: 1fr; }
 .compacto .sug .texto { font-size: 1.12rem; }
 .compacto .sug .porque { display: none; }
 .compacto .sug .copiar { grid-column: 1; grid-row: auto; justify-self: end; }
-.compacto .pregunta-item .a { font-size: 1.05rem; }
 .compacto .pie { justify-content: center; font-size: .72rem; }
 .compacto .modal-fondo { padding: 0; }
 .compacto .modal { max-height: 100vh; height: 100vh; border-radius: 0; }

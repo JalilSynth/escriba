@@ -15,6 +15,8 @@ import numpy as np  # noqa: E402
 
 from escriba import brain, cli, idiomas, storage, transcribe  # noqa: E402
 
+storage.init_db()
+
 AUDIO = np.zeros(16000 * 4, dtype=np.float32)
 
 

@@ -139,8 +139,7 @@ Revisa qué ve con `python -m escriba proximos`.
 3. Entra a la llamada en Teams o Meet como siempre. Escriba la detecta y empieza a escuchar
    (indicador de grabación en el panel). También puedes iniciar/detener manualmente desde el panel.
 4. En la pestaña **En vivo** verás la transcripción (Yo / Ellos) y a la derecha:
-   alerta, sugerencias de participación (con botón copiar), preguntas para ti + respuesta sugerida,
-   resumen, tema actual y términos.
+   alerta, historial de sugerencias (con botón copiar), resumen, tema actual y términos.
 5. Al colgar, Escriba genera la **minuta** (resumen, decisiones, tareas y próximos pasos). En entrevistas
    incluye una evaluación de cómo te fue, cómo mejorar tus respuestas y un correo de seguimiento sugerido.
 
@@ -163,6 +162,15 @@ reunión (sugerencias, respuestas, resúmenes y minuta). Hay 99 idiomas; los má
 Puedes cambiarlo a media reunión: aplica a lo que se transcriba desde ese momento. Escriba recuerda tu última
 elección en `datos/preferencias.json`; mientras no elijas nada, usa `idioma` de `config.yaml`. En consola:
 `grabar --idioma en` e `importar --idioma de`. En «Pregúntale a Escriba» te responde en el idioma en que preguntes.
+
+### Historial de sugerencias
+
+Ninguna sugerencia se borra durante la reunión: las nuevas entran arriba y bajas con scroll para ver las
+anteriores. Cada una lleva número (#1, #2, …) y hora; el número más alto es el más reciente. Las preguntas que te
+hicieron, con su respuesta sugerida, van en la misma lista como **Te preguntaron**.
+
+Si estás leyendo una anterior cuando llegan otras, la lista no se mueve: aparece el botón **N nuevas ↑** para
+volver arriba. El historial y los números se conservan si recargas el panel, y la ventana compacta muestra los mismos.
 
 ### Modo Dinámica (dinámicas grupales)
 

@@ -105,23 +105,17 @@
           </form>
         </div>
 
-        <div class="bloque bloque-preguntas oculto" id="bloquePreguntas">
-          <h3>Te preguntaron</h3>
-          <div id="preguntas"></div>
-        </div>
-
         <div class="bloque bloque-sugerencias" id="bloqueSugerencias">
           <div class="bloque-cab">
             <h3>Qué decir ahora</h3>
             <span class="frescura" id="frescura"></span>
           </div>
-          <div id="sugerencias" class="sugerencias">
-            <p class="vacio">Las sugerencias de participación aparecerán aquí.</p>
+          <div class="sug-marco">
+            <div id="sugerencias" class="sugerencias" tabindex="0" aria-label="Historial de sugerencias">
+              <p class="vacio">Las sugerencias aparecerán aquí, la más nueva arriba.</p>
+            </div>
+            <button class="nuevos nuevas-sug oculto" id="btnNuevasSug"></button>
           </div>
-          <details class="anteriores oculto" id="anteriores">
-            <summary>Sugerencias anteriores</summary>
-            <div id="anterioresLista"></div>
-          </details>
         </div>
 
         <div class="bloque bloque-contexto oculto" id="bloqueContexto">

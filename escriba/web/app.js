@@ -330,8 +330,10 @@ const st = {
   pegado: true,
   copilotoMs: null,
   pensandoHasta: 0,
-  sugerenciasActuales: [],
-  anteriores: [],
+  sugNumero: 0,
+  sugSinVer: 0,
+  sugClaves: new Set(),
+  sugLotes: new Set(),
   alertaPrev: null,
   pedidos: { resumen: 0, respuesta: 0, preparacion: 0 },
 };
@@ -426,7 +428,12 @@ async function hidratar(reunionId, nueva) {
     if (nueva) limpiarCopiloto();
     (r.segmentos || []).forEach((s) => agregarSegmento(s, false));
     irAbajo();
-    if (r.copiloto && nueva) renderCopiloto(r.copiloto, false);
+    // Se rehace completo para incluir lo que llegó mientras el panel estuvo desconectado.
+    const { scrollTop } = feed;
+    vaciarHistorial();
+    (r.copiloto_historial || []).forEach(agregarAlHistorial);
+    feed.scrollTop = nueva ? 0 : scrollTop;
+    if (r.copiloto) renderCopiloto(r.copiloto, false);
   } catch (err) {
     toast(`No pude cargar la reunión: ${err.message}`, { nivel: "error" });
   } finally {
@@ -492,26 +499,90 @@ function agregarSegmento(s, desplazar = true) {
 /* ================================================================ copiloto */
 const TIPOS_SUG = {
   aportar: "Aportar", preguntar: "Preguntar", resolver: "Resolver", conectar: "Conectar", resumir: "Resumir",
+  respuesta: "Te preguntaron",
 };
 
-function tarjetaSugerencia(s) {
+/* Historial de sugerencias: cada actualización del copiloto es un lote que entra arriba y ya no se borra.
+   La numeración sale solo del orden de los lotes, así que se conserva al recargar el panel. */
+const feed = $("#sugerencias");
+feed.addEventListener("scroll", () => { if (feed.scrollTop < 40) marcarNuevas(0); });
+$("#btnNuevasSug").addEventListener("click", () => { feed.scrollTop = 0; marcarNuevas(0); });
+
+function marcarNuevas(n) {
+  st.sugSinVer = n;
+  $("#btnNuevasSug").textContent = n === 1 ? "1 nueva ↑" : `${n} nuevas ↑`;
+  $("#btnNuevasSug").classList.toggle("oculto", !n);
+}
+
+function vaciarHistorial() {
+  st.sugNumero = 0;
+  st.sugClaves.clear();
+  st.sugLotes.clear();
+  feed.replaceChildren(h("p", { class: "vacio" }, "Las sugerencias aparecerán aquí, la más nueva arriba. Pulsa «Sugerir ya» (S) si las necesitas ahora."));
+  marcarNuevas(0);
+}
+
+/** Preguntas que te hicieron y sugerencias de un lote, en orden de prioridad. */
+function elementosDeLote(d) {
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  return [
+    ...lista(d.preguntas_para_mi).filter((p) => p && (p.pregunta || p.respuesta_sugerida))
+      .map((p) => ({ tipo: "respuesta", pregunta: p.pregunta, texto: p.respuesta_sugerida || "" })),
+    ...lista(d.sugerencias_participacion).filter((s) => s && s.texto),
+  ];
+}
+
+function tarjetaSugerencia(s, numero, hora) {
   const tipo = TIPOS_SUG[s.tipo] ? s.tipo : "aportar";
   return h("article", { class: `sug t-${tipo}` },
-    h("span", { class: "tipo" }, TIPOS_SUG[tipo]),
-    h("p", { class: "texto", style: "margin:0" }, s.texto || ""),
+    h("div", { class: "sug-cab" },
+      h("span", { class: "numero" }, `#${numero}`),
+      h("span", { class: "tipo" }, TIPOS_SUG[tipo]),
+      h("span", { class: "hora" }, hora)),
+    s.pregunta ? h("p", { class: "q" }, `«${s.pregunta}»`) : null,
+    s.texto ? h("p", { class: "texto" }, s.texto) : null,
     s.por_que ? h("span", { class: "porque" }, s.por_que) : null,
-    h("button", { class: "btn btn-sec btn-chico copiar", onclick: (e) => copiar(s.texto || "", e.currentTarget) }, "Copiar"));
+    s.texto ? h("button", { class: "btn btn-sec btn-chico copiar", onclick: (e) => copiar(s.texto, e.currentTarget) }, "Copiar") : null);
+}
+
+function agregarAlHistorial(d) {
+  if (d.copiloto_id != null) {
+    if (st.sugLotes.has(d.copiloto_id)) return;
+    st.sugLotes.add(d.copiloto_id);
+  }
+  const nuevos = elementosDeLote(d).filter((s) => {
+    const clave = JSON.stringify([s.pregunta || "", s.texto]);
+    return !st.sugClaves.has(clave) && st.sugClaves.add(clave);
+  });
+  if (!nuevos.length) return;
+
+  const fecha = parseFecha(d.creado) || new Date();
+  const hora = `${String(fecha.getHours()).padStart(2, "0")}:${String(fecha.getMinutes()).padStart(2, "0")}`;
+  // La primera del lote es la mejor para decir ya: va arriba y lleva el número más alto.
+  st.sugNumero += nuevos.length;
+  const lote = h("div", { class: "lote" }, ...nuevos.map((s, i) => tarjetaSugerencia(s, st.sugNumero - i, hora)));
+
+  // Si estás leyendo una anterior, esa tarjeta no se mueve de su sitio.
+  const leyendo = feed.scrollTop >= 40;
+  const borde = feed.getBoundingClientRect().top;
+  const ancla = leyendo ? $$(".sug", feed).find((x) => x.getBoundingClientRect().bottom > borde) : null;
+  const antes = ancla?.getBoundingClientRect().top;
+  $(".vacio", feed)?.remove();
+  feed.prepend(lote);
+  if (ancla) {
+    feed.scrollTop += ancla.getBoundingClientRect().top - antes;
+    marcarNuevas(st.sugSinVer + nuevos.length);
+  } else {
+    feed.scrollTop = 0;
+  }
 }
 
 function limpiarCopiloto() {
-  st.sugerenciasActuales = [];
-  st.anteriores = [];
+  vaciarHistorial();
   st.alertaPrev = null;
   st.copilotoMs = null;
   $("#alerta").classList.add("oculto");
-  $("#sugerencias").replaceChildren(h("p", { class: "vacio" }, "Las sugerencias de participación aparecerán aquí."));
-  $("#anteriores").classList.add("oculto");
-  ["#bloquePreguntas", "#bloqueContexto", "#bloqueIdeas", "#bloqueTerminos", "#bloquePendientes"]
+  ["#bloqueContexto", "#bloqueIdeas", "#bloqueTerminos", "#bloquePendientes"]
     .forEach((s) => $(s).classList.add("oculto"));
 }
 
@@ -532,30 +603,7 @@ function renderCopiloto(d, nuevo = true) {
   }
   st.alertaPrev = d.alerta || null;
 
-  // Sugerencias (las anteriores se guardan plegadas por si estabas por decir una)
-  const sugs = Array.isArray(d.sugerencias_participacion) ? d.sugerencias_participacion.filter((s) => s && s.texto) : [];
-  if (nuevo && sugs.length && st.sugerenciasActuales.length) {
-    const nuevasTextos = new Set(sugs.map((s) => s.texto));
-    const previas = st.sugerenciasActuales.filter((s) => !nuevasTextos.has(s.texto));
-    st.anteriores = [...previas, ...st.anteriores.filter((a) => !previas.some((p) => p.texto === a.texto))].slice(0, 6);
-  }
-  if (sugs.length) {
-    st.sugerenciasActuales = sugs;
-    $("#sugerencias").replaceChildren(...sugs.map(tarjetaSugerencia));
-  } else if (!st.sugerenciasActuales.length) {
-    $("#sugerencias").replaceChildren(h("p", { class: "vacio" }, "Aún no hay sugerencias. Pulsa «Sugerir ya» (S) si las necesitas ahora."));
-  }
-  $("#anteriores").classList.toggle("oculto", !st.anteriores.length);
-  $("#anterioresLista").replaceChildren(...st.anteriores.map(tarjetaSugerencia));
-
-  // Te preguntaron
-  const pregs = Array.isArray(d.preguntas_para_mi) ? d.preguntas_para_mi.filter((p) => p && (p.pregunta || p.respuesta_sugerida)) : [];
-  $("#bloquePreguntas").classList.toggle("oculto", !pregs.length);
-  $("#preguntas").replaceChildren(...pregs.map((p) => h("div", { class: "pregunta-item" },
-    p.pregunta ? h("div", { class: "q" }, `«${p.pregunta}»`) : null,
-    h("div", { class: "a" }, p.respuesta_sugerida || ""),
-    p.respuesta_sugerida ? h("div", { class: "acciones" },
-      h("button", { class: "btn btn-sec btn-chico", onclick: (e) => copiar(p.respuesta_sugerida, e.currentTarget) }, "Copiar")) : null)));
+  if (nuevo) agregarAlHistorial(d);
 
   // Tema y resumen
   $("#tema").textContent = d.tema_actual || "";

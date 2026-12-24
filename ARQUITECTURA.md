@@ -104,14 +104,14 @@ FastAPI + uvicorn. `crear_app() -> FastAPI` y `servir()` (uvicorn en settings.ho
   (hilo/async bridge con `eventos.suscribir()`; usar `asyncio.to_thread(q.get, timeout=...)` o loop con sleep).
 - `GET /api/estado`, `POST /api/sesion/iniciar` {titulo,tipo,curso_id?}, `POST /api/sesion/detener`,
   `POST /api/modo` {modo}, `POST /api/copiloto/ahora`, `POST /api/resumir` {minutos}, `POST /api/preguntar` {pregunta},
-  `GET /api/reuniones`, `GET /api/reuniones/{id}` (con segmentos y minuta), `GET /api/buscar?q=`,
+  `GET /api/reuniones`, `GET /api/reuniones/{id}` (con segmentos, minuta y copiloto_historial), `GET /api/buscar?q=`,
   `GET/POST /api/tareas`, `POST /api/tareas/{id}/hecha`, `GET /api/tarjetas/hoy`, `POST /api/tarjetas/{id}/calificar` {calidad},
   `GET /api/cursos`, `GET /api/plan`, `GET /api/preparaciones`, `POST /api/preparar` {titulo, descripcion, extra},
   `GET /api/calendario/proximos`.
   Las llamadas a Claude bloquean: correrlas con `asyncio.to_thread` o en BackgroundTasks y devolver el resultado.
 - UI (vanilla JS, sin build, tema oscuro, legible, español): pestañas **En vivo** | **Prepararme** | **Clases** |
   **Historial**. En vivo: transcripción con burbujas Yo/Ellos y autoscroll; panel derecho grande con
-  alerta, sugerencias de participación (tarjetas con botón copiar), preguntas para mí + respuesta sugerida,
+  alerta, historial numerado de sugerencias y respuestas a preguntas (lo nuevo arriba, nada se borra),
   resumen y tema, términos; botones "Resumir últimos 2/5/10 min", "Sugerir ya", selector de modo
   (Normal/Dinámica/Entrevista/Clase), caja "Pregúntale a Escriba", iniciar/detener manual, indicador de
   grabación y aviso de consentimiento. Atajos de teclado (S = sugerir ya, R = resumir 5 min).

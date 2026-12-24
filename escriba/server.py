@@ -325,6 +325,7 @@ def crear_app() -> FastAPI:
             r["minuta"] = minuta
             r["segmentos"] = storage.segmentos(reunion_id)
             r["copiloto"] = storage.ultimo_copiloto(reunion_id)
+            r["copiloto_historial"] = storage.historial_copiloto(reunion_id)
             return r
 
         r = await _en_hilo(_cargar, contexto="la lectura de la reunión")
