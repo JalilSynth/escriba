@@ -152,6 +152,18 @@ Antes de una entrevista también puedes pedir la preparación a mano, en la pest
 .venv\Scripts\python.exe -m escriba prep "Entrevista Acme - Analista de datos" --descripcion "Pegar aquí la vacante"
 ```
 
+### Idioma de la reunión
+
+El selector **Idioma** del panel fija el idioma de la transcripción y de todo lo que escribe Claude sobre la
+reunión (sugerencias, respuestas, resúmenes y minuta). Hay 99 idiomas; los más usados aparecen primero.
+
+- **Automático**: Escriba detecta el idioma y lo sigue si la reunión cambia. Muestra el que va detectando.
+- **Un idioma fijo**: más fiable si ya sabes en qué idioma será, sobre todo con frases cortas o mal audio.
+
+Puedes cambiarlo a media reunión: aplica a lo que se transcriba desde ese momento. Escriba recuerda tu última
+elección en `datos/preferencias.json`; mientras no elijas nada, usa `idioma` de `config.yaml`. En consola:
+`grabar --idioma en` e `importar --idioma de`. En «Pregúntale a Escriba» te responde en el idioma en que preguntes.
+
 ### Modo Dinámica (dinámicas grupales)
 
 En una dinámica grupal (assessment, caso en equipo, Teams con varios candidatos) cambia el selector de

@@ -155,6 +155,18 @@ def _imprimir_segmentos_hasta_ctrl_c() -> None:
         eventos.desuscribir(q)
 
 
+AYUDA_IDIOMA = "auto o código (es, en, de, pt…); por defecto, el último que elegiste"
+
+
+def _idioma(valor: str) -> str:
+    from . import idiomas
+
+    try:
+        return idiomas.normalizar(valor)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+
+
 # ---------------------------------------------------------------- comandos
 def cmd_iniciar(args: argparse.Namespace) -> int:
     from . import calendario, cursos, storage
@@ -226,6 +238,8 @@ def cmd_grabar(args: argparse.Namespace) -> int:
 
     from .sesion import sesion
 
+    if args.idioma:
+        sesion.idioma = args.idioma
     rid = sesion.iniciar(args.titulo, tipo=tipo, plataforma=args.plataforma, curso_id=curso_id)
     if args.modo:
         try:
@@ -328,7 +342,7 @@ def cmd_importar(args: argparse.Namespace) -> int:
     from .transcribe import transcribir_archivo
 
     print(f"Transcribiendo {ruta.name} localmente (puede tardar)…")
-    rid = transcribir_archivo(str(ruta), titulo=titulo, tipo=tipo)
+    rid = transcribir_archivo(str(ruta), titulo=titulo, tipo=tipo, idioma=args.idioma)
     print(f"{OK} Transcripción guardada como reunión #{rid}.")
     if not args.sin_minuta:
         print("Generando la minuta con Claude…")
@@ -549,12 +563,13 @@ def cmd_diagnostico(args: argparse.Namespace) -> int:
         linea(False, f"No se pudo determinar el backend de Claude: {e}")
 
     # Configuración
+    from . import idiomas
     from .config import settings
 
     linea((ROOT / "config.yaml").exists(), "config.yaml", opcional=True,
           ayuda="copy config.example.yaml config.yaml (se usan valores por defecto)")
     print(f"     {OPC} Whisper: {settings.whisper_modelo} ({settings.whisper_dispositivo}), idioma: "
-          f"{settings.idioma or 'auto'} | Claude: {settings.modelo_claude} / en vivo: {settings.modelo_rapido}")
+          f"{idiomas.preferido()} | Claude: {settings.modelo_claude} / en vivo: {settings.modelo_rapido}")
 
     # Audio
     try:
@@ -622,6 +637,7 @@ def construir_parser() -> argparse.ArgumentParser:
     s.add_argument("--tipo", choices=TIPOS, default=None, help="por defecto se deduce del título")
     s.add_argument("--modo", choices=["normal", "dinamica", "entrevista", "clase"], default=None,
                    help="modo del copiloto (dinamica = sugerencias constantes)")
+    s.add_argument("--idioma", type=_idioma, default=None, help=AYUDA_IDIOMA)
     s.add_argument("--plataforma", choices=["teams", "meet", "zoom", "otro"], default=None)
     s.add_argument("--sin-minuta", action="store_true", help="no generar la minuta al terminar")
     s.set_defaults(func=cmd_grabar)
@@ -648,6 +664,7 @@ def construir_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("importar", help="transcribe una grabación y genera su minuta")
     s.add_argument("archivo", help="wav/mp3/m4a/mp4")
     s.add_argument("--titulo", "-t", default=None)
+    s.add_argument("--idioma", type=_idioma, default=None, help=AYUDA_IDIOMA)
     s.add_argument("--tipo", choices=TIPOS, default=None)
     s.add_argument("--sin-minuta", action="store_true")
     s.set_defaults(func=cmd_importar)

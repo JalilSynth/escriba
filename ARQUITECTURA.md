@@ -25,6 +25,10 @@ Busca trabajo y tiene muchas reuniones (Teams y Google Meet), además de clases.
   tarjetas_para_hoy, calificar_tarjeta, guardar_preparacion, preparacion_de_evento, listar_preparaciones, ahora.
 - `escriba/eventos.py` → publicar(tipo, datos), suscribir(), desuscribir(q), aviso(texto, nivel). Ver tipos.
 
+- `escriba/idiomas.py` → catálogo, `normalizar`, `preferido`/`guardar_preferido` (`datos/preferencias.json`) y
+  `DetectorIdioma` (modo automático). `sesion.idioma` = elegido ("auto" o código); `reuniones.idioma` = vigente
+  (elegido o detectado), y de ahí lo toma `brain._idioma_salida`. API: `GET /api/idiomas`, `POST /api/idioma` {idioma}.
+
 ## Contratos por módulo
 
 ### A. `escriba/audio/capture.py`, `escriba/transcribe.py`, `escriba/detect.py`, `escriba/sesion.py`
@@ -34,7 +38,7 @@ Busca trabajo y tiene muchas reuniones (Teams y Google Meet), además de clases.
   Cortar bloques de ~`settings.chunk_segundos` buscando un silencio (VAD por energía RMS) para no cortar palabras;
   descartar bloques casi silenciosos. `listar_dispositivos()` para diagnóstico.
 - `transcribe.py`: `class Transcriptor` con faster-whisper (`settings.whisper_modelo`, dispositivo auto: cuda si
-  está disponible con compute_type float16, si no cpu int8), `vad_filter=True`, `language=settings.idioma`.
+  está disponible con compute_type float16, si no cpu int8), `vad_filter=True`, `language` = idioma de la reunión (ver `idiomas.py`).
   `transcribir(audio) -> list[tuple[float,float,str]]`. `class MotorTranscripcion(reunion_id)`: hilo con cola;
   `encolar(audio, hablante, t_inicio)`; por cada texto guarda `storage.agregar_segmento` y
   `eventos.publicar("segmento", seg)`. Carga del modelo perezosa y compartida (singleton).

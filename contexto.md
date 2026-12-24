@@ -17,10 +17,18 @@ Copiloto local para reuniones de Teams y Google Meet (Windows):
 ## Estructura
 - `escriba/config.py`, `storage.py` (SQLite + FTS5), `eventos.py` (bus pub/sub)
 - `escriba/audio/capture.py`, `transcribe.py`, `detect.py`, `sesion.py` (orquestador)
+- `escriba/idiomas.py` (catálogo de idiomas, preferencia guardada y detección automática)
 - `escriba/brain.py` (todas las llamadas a Claude y los prompts)
 - `escriba/server.py` + `escriba/web/` (panel en http://127.0.0.1:8765), `overlay.py` (ventana siempre encima)
 - `escriba/cli.py`, `calendario.py`, `cursos.py`
 - `ARQUITECTURA.md`: contrato entre módulos. `README.md`: instalación y uso.
+
+## Idioma
+- Selector en el panel: Automático o uno de 99 idiomas. Vale para la transcripción y para sugerencias, respuestas,
+  resúmenes y minuta. La interfaz sigue en español.
+- La elección se guarda en `datos/preferencias.json` y manda sobre `idioma` de config.yaml. El idioma vigente de cada
+  reunión queda en `reuniones.idioma` (NULL en reuniones anteriores: Claude usa el que predomine en la transcripción).
+- Automático: un bloque dudoso se transcribe en el idioma dominante; solo una detección clara lo cambia.
 
 ## Modelos
 - Copiloto en vivo: `claude-haiku-5-5` en modo Normal/Clase; `claude-opus-5-5` (effort low) en Dinámica y Entrevista.
@@ -38,6 +46,11 @@ Copiloto local para reuniones de Teams y Google Meet (Windows):
 - Commits a nombre de JalilSynth; no agregar a Claude como contributor ni coautor.
 - No inventar logros ni métricas en respuestas sugeridas.
 
-## Estado (17 dic 2026)
+## Pruebas
+`python -m unittest discover tests` (idioma; sin Whisper ni Claude reales).
+
+## Estado (23 dic 2026)
+- Usada en reuniones reales en Windows. Agregado el idioma por reunión (antes estaba fijo en español).
+
+## Historial (17 dic 2026)
 - v0.1.0 construida y probada en Linux con Claude simulado (servidor, sesión, copiloto, resolver, minuta).
-- Pendiente: primera prueba real en Windows (audio y Whisper) antes de la dinámica de Qaracter (17 dic, 10:00, Teams).

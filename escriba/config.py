@@ -45,7 +45,7 @@ class Settings:
     # Transcripción (faster-whisper, local)
     whisper_modelo: str = "small"      # tiny/base/small/medium/large-v3
     whisper_dispositivo: str = "auto"  # auto/cuda/cpu
-    idioma: str | None = "es"          # None = autodetectar
+    idioma: str | None = "auto"        # "auto" o código (es, en, de…); el panel tiene prioridad
 
     # Claude
     # backend_claude: "auto" (API si hay ANTHROPIC_API_KEY; si no, tu plan vía Claude Code),

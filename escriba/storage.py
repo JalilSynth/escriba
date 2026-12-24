@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS reuniones (
     fin TEXT,
     estado TEXT NOT NULL DEFAULT 'en_curso',   -- en_curso | terminada
     resumen_md TEXT,
-    minuta_json TEXT
+    minuta_json TEXT,
+    idioma TEXT                                -- código (es, en…); NULL = sin detectar
 );
 CREATE TABLE IF NOT EXISTS segmentos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,6 +106,9 @@ def conectar() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with conectar() as con:
         con.executescript(SCHEMA)
+        columnas = {r["name"] for r in con.execute("PRAGMA table_info(reuniones)")}
+        if "idioma" not in columnas:  # bases creadas antes de poder elegir idioma
+            con.execute("ALTER TABLE reuniones ADD COLUMN idioma TEXT")
 
 
 def _rows(cur: sqlite3.Cursor) -> list[dict[str, Any]]:
