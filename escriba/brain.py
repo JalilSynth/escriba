@@ -744,11 +744,12 @@ def actualizar_copiloto(reunion_id: int, modo: str = "normal", **kwargs: Any) ->
     datos = copiloto_en_vivo(reunion_id, modo, **kwargs)
     if not datos:
         return None
+    copiloto_id = None
     try:
-        storage.guardar_copiloto(reunion_id, datos)
+        copiloto_id = storage.guardar_copiloto(reunion_id, datos)
     except Exception:  # noqa: BLE001
         log.exception("No se pudo guardar el copiloto")
-    eventos.publicar("copiloto", {**datos, "reunion_id": reunion_id})
+    eventos.publicar("copiloto", {**datos, "reunion_id": reunion_id, "copiloto_id": copiloto_id})
     return datos
 
 

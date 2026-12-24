@@ -30,6 +30,12 @@ Copiloto local para reuniones de Teams y Google Meet (Windows):
   reunión queda en `reuniones.idioma` (NULL en reuniones anteriores: Claude usa el que predomine en la transcripción).
 - Automático: un bloque dudoso se transcribe en el idioma dominante; solo una detección clara lo cambia.
 
+## Historial de sugerencias
+- Lista única con sugerencias y «Te preguntaron», lo nuevo arriba, sin límite. Se numera por reunión desde #1; dentro
+  de cada tanda la primera (la mejor para decir ya) lleva el número más alto.
+- Sale de la tabla `copiloto` (`storage.historial_copiloto`); el panel (`agregarAlHistorial` en app.js) numera por
+  orden, así que recargar o abrir la ventana compacta da los mismos números. No repite textos idénticos.
+
 ## Modelos
 - Copiloto en vivo: `claude-haiku-5-5` en modo Normal/Clase; `claude-opus-5-5` (effort low) en Dinámica y Entrevista.
 - Minutas, preparación, resolver problema, preguntas: `claude-opus-5-5`.
@@ -47,9 +53,10 @@ Copiloto local para reuniones de Teams y Google Meet (Windows):
 - No inventar logros ni métricas en respuestas sugeridas.
 
 ## Pruebas
-`python -m unittest discover tests` (idioma; sin Whisper ni Claude reales).
+`python -m unittest discover tests` (idioma e historial; sin Whisper ni Claude reales).
 
-## Estado (23 dic 2026)
+## Estado (24 dic 2026)
+- Historial numerado de sugerencias (antes cada actualización reemplazaba a la anterior y se perdían).
 - Usada en reuniones reales en Windows. Agregado el idioma por reunión (antes estaba fijo en español).
 
 - `iniciar` detecta si ya hay otro Escriba en el puerto y ofrece cerrarlo (antes el navegador abría el panel viejo).
